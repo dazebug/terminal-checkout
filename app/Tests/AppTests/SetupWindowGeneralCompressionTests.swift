@@ -77,6 +77,44 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
         super.tearDown()
     }
 
+    func testEveryTerminalHasOneDisplayName() {
+        let names = Terminal.allCases.map(\.displayName)
+        XCTAssertEqual(Set(names), ["iTerm2", "WezTerm", "Warp", "cmux", "cmux NIGHTLY", "Rex"])
+        XCTAssertEqual(names.count, Set(names).count)
+        XCTAssertEqual(Terminal.rex.displayName, "Rex")
+    }
+
+    func testRexConnectionStatesAppearInGeneralWithTheirTone() throws {
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        let savedActivation = Settings.tabActivation
+        defer {
+            PermissionChecker.rexConnectionStatusProvider = savedProvider
+            Settings.tabActivation = savedActivation
+        }
+        AppLocalization.tagOverrideForTesting = "en"
+        PermissionChecker.rexConnectionStatusProvider = { .reachable }
+        let controller = makeController(.rex)
+        let window = try XCTUnwrap(controller.window)
+        let states: [(RexConnectionStatus, String, SetupWindowGeneralStatusTone)] = [
+            (.notInstalled, "Rex not installed", .error),
+            (.notRunning, "Rex unavailable", .warning),
+            (.remoteControlOff, "Remote Control required for foreground tabs", .warning),
+            (.reachable, "Reachable", .success),
+        ]
+        for (status, text, tone) in states {
+            PermissionChecker.rexConnectionStatusProvider = { status }
+            PermissionChecker.terminalInstallationStatusProvider = { $0 != .rex || status != .notInstalled }
+            Settings.tabActivation = .background
+            controller.refreshForTesting()
+            _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+            let pane = controller.generalPaneForTesting
+            XCTAssertEqual(pane.terminalStatusTextForTesting, text)
+            XCTAssertEqual(pane.terminalStatusColorForTesting, tone.color.cgColor)
+            XCTAssertTrue(pane.activationSegment.isEnabled)
+            XCTAssertEqual(pane.activationSegment.selectedSegment, 1)
+        }
+    }
+
     func testNoVisibleControlIsCompressedAcrossLocalesPanesAndTerminalStates() throws {
         for tag in locales {
             AppLocalization.tagOverrideForTesting = tag

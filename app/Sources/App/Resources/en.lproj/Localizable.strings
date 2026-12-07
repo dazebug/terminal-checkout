@@ -190,6 +190,10 @@
 "app.setup.general.status.cmux.notRunning" = "Not running";
 "app.setup.general.status.cmux.notInstalled" = "cmux not installed";
 "app.setup.general.status.cmux.checkFailed" = "cmux check failed";
+"app.setup.general.status.rex.notInstalled" = "Rex not installed";
+"app.setup.general.status.rex.notRunning" = "Rex unavailable";
+"app.setup.general.status.rex.remoteControlOff" = "Remote Control required for foreground tabs";
+"app.setup.general.status.rex.reachable" = "Reachable";
 "app.setup.general.status.iterm.automationAllowed" = "Automation allowed";
 "app.setup.general.status.iterm.permissionDenied" = "Permission denied";
 "app.setup.general.status.iterm.permissionNeeded" = "Permission needed";

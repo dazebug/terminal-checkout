@@ -1044,8 +1044,9 @@ final class TerminalIdentifierTests: XCTestCase {
         XCTAssertEqual(Terminal.warp.rawValue, "warp")
         XCTAssertEqual(Terminal.cmux.rawValue, "cmux")
         XCTAssertEqual(Terminal.cmuxNightly.rawValue, "cmux-nightly")
+        XCTAssertEqual(Terminal.rex.rawValue, "rex")
         // Oracle completeness: a new case has to gain a literal line in the list above too
-        XCTAssertEqual(Terminal.allCases.count, 5)
+        XCTAssertEqual(Terminal.allCases.count, 6)
     }
 
     func testStoredValueParsingFallsBackToITerm() {

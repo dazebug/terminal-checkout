@@ -183,6 +183,10 @@
 "app.setup.general.status.cmux.notRunning" = "cmux 未啟動";
 "app.setup.general.status.cmux.notInstalled" = "cmux 未安裝";
 "app.setup.general.status.cmux.checkFailed" = "cmux 檢查失敗";
+"app.setup.general.status.rex.notInstalled" = "Rex 未安裝";
+"app.setup.general.status.rex.notRunning" = "無法連線至 Rex";
+"app.setup.general.status.rex.remoteControlOff" = "前景分頁需要 Remote Control";
+"app.setup.general.status.rex.reachable" = "可連線";
 "app.setup.general.status.iterm.automationAllowed" = "自動化已允許";
 "app.setup.general.status.iterm.permissionDenied" = "權限遭拒";
 "app.setup.general.status.iterm.permissionNeeded" = "待授權";

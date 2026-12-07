@@ -75,6 +75,7 @@ struct SetupWindowSnapshot {
     let iTermAutomation: AutomationStatus?
     let cmuxStableSocket: CmuxSocketStatus?
     let cmuxNightlySocket: CmuxSocketStatus?
+    let rexConnection: RexConnectionStatus?
     let warpAccessibilityGranted: Bool
     let tools: SetupWindowToolResults?
     let baseDirectory: SetupWindowBaseDirectoryStatus
@@ -96,6 +97,7 @@ struct SetupWindowSnapshot {
         iTermAutomation: AutomationStatus? = .granted,
         cmuxStableSocket: CmuxSocketStatus? = .reachable,
         cmuxNightlySocket: CmuxSocketStatus? = .reachable,
+        rexConnection: RexConnectionStatus? = nil,
         warpAccessibilityGranted: Bool = true,
         tools: SetupWindowToolResults? = nil,
         baseDirectory: SetupWindowBaseDirectoryStatus = .unconfigured,
@@ -116,6 +118,7 @@ struct SetupWindowSnapshot {
         self.iTermAutomation = iTermAutomation
         self.cmuxStableSocket = cmuxStableSocket
         self.cmuxNightlySocket = cmuxNightlySocket
+        self.rexConnection = rexConnection
         self.warpAccessibilityGranted = warpAccessibilityGranted
         self.tools = tools
         self.baseDirectory = baseDirectory
@@ -431,7 +434,7 @@ enum SetupWindowPresentationModel {
             case .unknown(let code): issue = .unknown(code)
             }
             problems.append(.init(severity: .warning, copy: .iTermAutomation(issue)))
-        case .wezterm:
+        case .wezterm, .rex:
             break
         case .warp:
             guard snapshot.isInstalled(.warp) != false,
@@ -557,5 +560,18 @@ enum SetupWindowPresentationModel {
             )
         )
         return SetupWindowPreviewModels(general: general, github: github, slack: slack)
+    }
+}
+
+extension Terminal {
+    var displayName: String {
+        switch self {
+        case .iterm: return "iTerm2"
+        case .wezterm: return "WezTerm"
+        case .warp: return "Warp"
+        case .cmux: return "cmux"
+        case .cmuxNightly: return "cmux NIGHTLY"
+        case .rex: return "Rex"
+        }
     }
 }

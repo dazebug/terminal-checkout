@@ -374,7 +374,7 @@ final class SetupWindowSharedPanel: NSView {
             )
         case .selectedTerminalNotInstalled(let terminal):
             return SetupWindowSharedPanelBlockCopy(
-                title: localized("app.setup.problem.terminalNotInstalled.title", terminalName(terminal)),
+                title: localized("app.setup.problem.terminalNotInstalled.title", terminal.displayName),
                 paragraphs: [localized("app.setup.problem.terminalNotInstalled.cause")],
                 effects: [],
                 buttons: [button(localized("app.setup.action.openTerminalSettings"), .openTerminalSettings)]
@@ -521,20 +521,10 @@ final class SetupWindowSharedPanel: NSView {
         )
     }
 
-    private static func terminalName(_ terminal: Terminal) -> String {
-        switch terminal {
-        case .iterm: return "iTerm2"
-        case .wezterm: return "WezTerm"
-        case .warp: return "Warp"
-        case .cmux: return "cmux"
-        case .cmuxNightly: return "cmux NIGHTLY"
-        }
-    }
-
     private static func terminalName(_ channel: CmuxChannel) -> String {
         switch channel {
-        case .stable: return "cmux"
-        case .nightly: return "cmux NIGHTLY"
+        case .stable: return Terminal.cmux.displayName
+        case .nightly: return Terminal.cmuxNightly.displayName
         }
     }
 }

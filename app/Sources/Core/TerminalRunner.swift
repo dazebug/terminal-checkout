@@ -128,7 +128,7 @@ public func claudeInputBlocker(
         guard accessibilityTrusted() else { return .warpAccessibility }
         guard injectionHelperReady() else { return .warpHelperUnavailable }
         return nil
-    case .cmux, .cmuxNightly: return nil
+    case .cmux, .cmuxNightly, .rex: return nil
     }
 }
 
@@ -362,6 +362,7 @@ public func runInTerminal(
     case .warp: return try runInWarp(command, claudeInput: claudeInput)
     case .cmux: return try runInCmux(command, channel: .stable, activation: activation)
     case .cmuxNightly: return try runInCmux(command, channel: .nightly, activation: activation)
+    case .rex: return try runInRex(command, activation: activation)
     }
 }
 

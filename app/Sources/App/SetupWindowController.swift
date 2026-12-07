@@ -607,16 +607,15 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
         let manifest = manifestStatusProvider?() ?? Installer.setupWindowManifestStatus()
         let folder = extensionFolderStatusProvider?() ?? Installer.setupWindowExtensionFolderStatus()
         let terminal = Settings.terminal
-        let installations = [
-            SetupWindowTerminalInstallation(terminal: .iterm, isInstalled: PermissionChecker.isITermInstalled),
-            SetupWindowTerminalInstallation(terminal: .wezterm, isInstalled: PermissionChecker.isWezTermInstalled),
-            SetupWindowTerminalInstallation(terminal: .warp, isInstalled: PermissionChecker.isWarpInstalled),
-            SetupWindowTerminalInstallation(terminal: .cmux, isInstalled: PermissionChecker.isCmuxInstalled(channel: .stable)),
-            SetupWindowTerminalInstallation(terminal: .cmuxNightly, isInstalled: PermissionChecker.isCmuxInstalled(channel: .nightly)),
-        ]
+        let installations = Terminal.allCases.map { terminal in
+            SetupWindowTerminalInstallation(
+                terminal: terminal, isInstalled: PermissionChecker.terminalInstallationStatusProvider(terminal)
+            )
+        }
         let iTermStatus = terminal == .iterm ? PermissionChecker.iTermAutomationStatus() : nil
         let stableSocket = terminal == .cmux ? PermissionChecker.cmuxSocketStatus(channel: .stable) : nil
         let nightlySocket = terminal == .cmuxNightly ? PermissionChecker.cmuxSocketStatus(channel: .nightly) : nil
+        let rexConnection = terminal == .rex ? PermissionChecker.rexConnectionStatus() : nil
         let rawBaseDirectory = Settings.baseDirectory
         let baseDirectory: SetupWindowBaseDirectoryStatus
         do {
@@ -651,6 +650,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             iTermAutomation: iTermStatus,
             cmuxStableSocket: stableSocket,
             cmuxNightlySocket: nightlySocket,
+            rexConnection: rexConnection,
             warpAccessibilityGranted: PermissionChecker.isAccessibilityGranted,
             tools: tools,
             baseDirectory: baseDirectory,
@@ -736,7 +736,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
     private func terminalIndicator(_ snapshot: SetupWindowSnapshot) -> SetupWindowGeneralIndicator {
         let terminal = snapshot.selectedTerminal
-        guard snapshot.isInstalled(terminal) != false else {
+        guard terminal == .rex || snapshot.isInstalled(terminal) != false else {
             if terminal.cmuxChannel != nil {
                 return .init(text: localized("app.setup.general.status.cmux.notInstalled"), tone: .error)
             }
@@ -765,6 +765,18 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             return snapshot.warpAccessibilityGranted
                 ? .init(text: localized("app.setup.general.status.warp.accessibilityAllowed"), tone: .success)
                 : .init(text: localized("app.setup.general.status.warp.accessibilityMissing"), tone: .warning)
+        case .rex:
+            let status = snapshot.isInstalled(.rex) == false ? .notInstalled : snapshot.rexConnection ?? .notRunning
+            switch status {
+            case .notInstalled:
+                return .init(text: localized("app.setup.general.status.rex.notInstalled"), tone: .error)
+            case .notRunning:
+                return .init(text: localized("app.setup.general.status.rex.notRunning"), tone: .warning)
+            case .remoteControlOff:
+                return .init(text: localized("app.setup.general.status.rex.remoteControlOff"), tone: .warning)
+            case .reachable:
+                return .init(text: localized("app.setup.general.status.rex.reachable"), tone: .success)
+            }
         case .cmux, .cmuxNightly:
             guard let channel = terminal.cmuxChannel,
                   let status = snapshot.cmuxSocketStatus(for: channel) else {

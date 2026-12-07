@@ -152,6 +152,7 @@ final class SetupWindowGeneralPane: NSView {
 
     var requestStatusTextForTesting: String { requestStatusLabel.stringValue }
     var terminalStatusTextForTesting: String { terminalStatusLabel.stringValue }
+    var terminalStatusColorForTesting: CGColor? { terminalDot.layer?.backgroundColor }
     var terminalTestResultTextForTesting: String { terminalTestResultLabel.stringValue }
     var terminalTestResultIsHiddenForTesting: Bool { terminalTestResultLabel.isHidden }
     var hintTextForTesting: String { hintLabel.stringValue }
@@ -353,7 +354,7 @@ final class SetupWindowGeneralPane: NSView {
         terminalPopup.identifier = setupWindowControlRole(selectors[.terminalChanged]!)
         terminalPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 139).isActive = true
         for terminal in Terminal.allCases {
-            terminalPopup.addItem(withTitle: terminalName(terminal))
+            terminalPopup.addItem(withTitle: terminal.displayName)
             terminalPopup.lastItem?.representedObject = terminal.rawValue
         }
         terminalStatusLabel.font = Theme.ui(11)
@@ -551,10 +552,10 @@ final class SetupWindowGeneralPane: NSView {
                 ($0.representedObject as? String) == terminal.rawValue
             }) else { continue }
             if state.isInstalled(terminal) {
-                item.title = terminalName(terminal)
+                item.title = terminal.displayName
                 item.isEnabled = true
             } else {
-                item.title = localized("app.terminal.notInstalled", terminalName(terminal))
+                item.title = localized("app.terminal.notInstalled", terminal.displayName)
                 item.isEnabled = false
             }
         }
@@ -603,7 +604,7 @@ final class SetupWindowGeneralPane: NSView {
         nativeHostDetailRow.update(state.nativeHostStatus)
         appSocketDetailRow.update(state.appSocketStatus)
         terminalDetailRow.titleLabel.stringValue = localized(
-            "app.setup.general.connection.terminal", terminalName(state.terminal)
+            "app.setup.general.connection.terminal", state.terminal.displayName
         )
         terminalDetailRow.update(state.terminalStatus)
         if let feedback = state.cmuxFeedback {
@@ -747,15 +748,5 @@ private final class SetupWindowGeneralPopoverRow: NSStackView {
     func update(_ indicator: SetupWindowGeneralIndicator) {
         dot.update(tone: indicator.tone)
         valueLabel.stringValue = indicator.text
-    }
-}
-
-private func terminalName(_ terminal: Terminal) -> String {
-    switch terminal {
-    case .iterm: return "iTerm2"
-    case .wezterm: return "WezTerm"
-    case .warp: return "Warp"
-    case .cmux: return "cmux"
-    case .cmuxNightly: return "cmux NIGHTLY"
     }
 }

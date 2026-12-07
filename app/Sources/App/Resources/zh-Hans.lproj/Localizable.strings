@@ -182,6 +182,10 @@
 "app.setup.general.status.cmux.notRunning" = "cmux 未启动";
 "app.setup.general.status.cmux.notInstalled" = "cmux 未安装";
 "app.setup.general.status.cmux.checkFailed" = "cmux 检查失败";
+"app.setup.general.status.rex.notInstalled" = "Rex 未安装";
+"app.setup.general.status.rex.notRunning" = "无法连接 Rex";
+"app.setup.general.status.rex.remoteControlOff" = "前台标签页需要 Remote Control";
+"app.setup.general.status.rex.reachable" = "可连接";
 "app.setup.general.status.iterm.automationAllowed" = "自动化已允许";
 "app.setup.general.status.iterm.permissionDenied" = "权限被拒绝";
 "app.setup.general.status.iterm.permissionNeeded" = "待授权";

@@ -237,6 +237,29 @@ public func rexLocalMacClient(from json: String) throws -> RexLocalMacClient? {
     return RexLocalMacClient(id: client.client_id, sessionIDs: sessions)
 }
 
+public enum RexConnectionStatus: Equatable {
+    case notInstalled
+    case notRunning
+    case remoteControlOff
+    case reachable
+}
+
+public func classifyRexConnectionStatus(
+    installed: Bool, client: Result<RexLocalMacClient?, Error>? = nil,
+    control: Result<Void, Error>? = nil
+) -> RexConnectionStatus {
+    guard installed else { return .notInstalled }
+    // A failed lookup cannot establish a usable local connection. Only an explicit client
+    // refusal after that lookup establishes that Remote Control is off.
+    guard case .success(.some)? = client else { return .notRunning }
+    switch control {
+    case .success?: return .reachable
+    case .failure(let error)? where (error as? RexControlError) == .remoteControlOff:
+        return .remoteControlOff
+    case .failure?, nil: return .notRunning
+    }
+}
+
 public struct RexWindowTarget: Equatable {
     public let windowID: String
     public let blockID: String

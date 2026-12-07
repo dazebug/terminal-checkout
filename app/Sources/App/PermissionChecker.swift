@@ -30,6 +30,8 @@ enum PermissionChecker {
             return findCmuxCLI(channel: .stable) != nil
         case .cmuxNightly:
             return findCmuxCLI(channel: .nightly) != nil
+        case .rex:
+            return findRexCLI() != nil
         }
     }
     static var iTermAutomationStatusProvider: () -> AutomationStatus = {
@@ -40,6 +42,10 @@ enum PermissionChecker {
     }
     static var cmuxSocketStatusProvider: (CmuxChannel) -> CmuxSocketStatus = { channel in
         Self.readCmuxSocketStatus(channel: channel)
+    }
+
+    static var rexConnectionStatusProvider: () -> RexConnectionStatus = {
+        Self.readRexConnectionStatus()
     }
 
     static var isITermInstalled: Bool {
@@ -69,6 +75,24 @@ enum PermissionChecker {
     /// server (measured), which would paint a stopped channel as reachable.
     static func cmuxSocketStatus(channel: CmuxChannel) -> CmuxSocketStatus {
         cmuxSocketStatusProvider(channel)
+    }
+
+    static func rexConnectionStatus() -> RexConnectionStatus {
+        rexConnectionStatusProvider()
+    }
+
+    private static func readRexConnectionStatus() -> RexConnectionStatus {
+        guard let cliPath = findRexCLI() else { return classifyRexConnectionStatus(installed: false) }
+        let rpc = RexRPC(cliPath: cliPath)
+        let client = Result { try rexLocalMacClient(from: rpc.call(.clientList, timeout: 1)) }
+        let control = (try? client.get()).map { client in
+            Result<Void, Error> {
+                _ = try rexClientPerformance(from: rpc.call(.clientPerform, parameters: [
+                    "client_id": client.id, "action": "client.update.status",
+                ], timeout: 1))
+            }
+        }
+        return classifyRexConnectionStatus(installed: true, client: client, control: control)
     }
 
     private static func readCmuxSocketStatus(channel: CmuxChannel) -> CmuxSocketStatus {

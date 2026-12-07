@@ -210,6 +210,24 @@ final class RexControlTests: XCTestCase {
         XCTAssertNil(rexScreenTail("text", rows: 0))
     }
 
+    func testConnectionStatusRequiresOneLocalClientAndAWorkingControlProbe() {
+        let local = RexLocalMacClient(id: client, sessionIDs: [session])
+        XCTAssertEqual(classifyRexConnectionStatus(installed: false), .notInstalled)
+        XCTAssertEqual(classifyRexConnectionStatus(installed: true, client: .success(nil)), .notRunning)
+        for error: RexControlError in [.serverNotRunning, .ambiguousLocalClients, .subprocessFailed("offline")] {
+            XCTAssertEqual(classifyRexConnectionStatus(installed: true, client: .failure(error)), .notRunning)
+            XCTAssertEqual(classifyRexConnectionStatus(
+                installed: true, client: .success(local), control: .failure(error)
+            ), .notRunning)
+        }
+        XCTAssertEqual(classifyRexConnectionStatus(
+            installed: true, client: .success(local), control: .failure(RexControlError.remoteControlOff)
+        ), .remoteControlOff)
+        XCTAssertEqual(classifyRexConnectionStatus(
+            installed: true, client: .success(local), control: .success(())
+        ), .reachable)
+    }
+
     func testClientPerformAcceptsAcknowledgementAndUpdateStatus() throws {
         let simple = try rexClientPerformance(from: #"{"performed_by":"client:01a25286-9cd0-7a35-819c-788f5b7d3647"}"#)
         XCTAssertEqual(simple.performedBy, client)
