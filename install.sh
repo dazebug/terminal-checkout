@@ -82,8 +82,29 @@ find_cmux_nightly_cli() {
 
 CMUX_NIGHTLY_CLI="$(find_cmux_nightly_cli || true)"
 [ -n "$CMUX_NIGHTLY_CLI" ] && DETECTED_TERMINALS+=("cmux NIGHTLY")
+
+# Keep this fixed candidate order in lockstep with Core's Rex CLI discovery — the app also
+# checks the bundle found by LaunchServices.
+find_rex_cli() {
+    local candidate
+    local -a candidates=(
+        "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+        "$HOME/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+        "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+    )
+    for candidate in "${candidates[@]}"; do
+        if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+REX_CLI="$(find_rex_cli || true)"
+[ -n "$REX_CLI" ] && DETECTED_TERMINALS+=("Rex")
 if [ ${#DETECTED_TERMINALS[@]} -eq 0 ]; then
-    MISSING+=("at least one of iTerm2, WezTerm, Warp, cmux, or cmux NIGHTLY")
+    MISSING+=("at least one of iTerm2, WezTerm, Warp, cmux, cmux NIGHTLY, or Rex")
 fi
 
 if [ ${#MISSING[@]} -gt 0 ]; then
