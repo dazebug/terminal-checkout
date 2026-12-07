@@ -100,6 +100,37 @@ final class SetupWindowPresentationTests: XCTestCase {
         XCTAssertEqual(problems.last?.copy, .warpAccessibilityRequired)
     }
 
+    func testRexProblemsSeparateAvailabilityFromForegroundPermission() {
+        let installed = [SetupWindowTerminalInstallation(terminal: .rex, isInstalled: true)]
+        func problems(_ status: RexConnectionStatus, activation: TabActivation = .foreground,
+                      terminal: Terminal = .rex) -> [SetupWindowProblem] {
+            SetupWindowPresentationModel.make(from: SetupWindowSnapshot(
+                selectedTerminal: terminal, terminalInstallations: installed,
+                rexConnection: status, tabActivation: activation
+            )).problems
+        }
+
+        XCTAssertEqual(problems(.notInstalled).map(\.copy), [.selectedTerminalNotInstalled(.rex)])
+        XCTAssertEqual(problems(.notRunning).map(\.copy), [.rexNotRunning])
+        XCTAssertEqual(problems(.notRunning, activation: .background).map(\.copy), [.rexNotRunning])
+        XCTAssertEqual(problems(.remoteControlOff).map(\.copy), [.rexRemoteControlOff])
+        XCTAssertEqual(problems(.remoteControlOff).first?.severity, .warning)
+        XCTAssertTrue(problems(.remoteControlOff, activation: .background).isEmpty)
+        XCTAssertTrue(problems(.reachable).isEmpty)
+        XCTAssertTrue(problems(.notRunning, terminal: .wezterm).isEmpty)
+    }
+
+    func testRexPreviewsUseTabsAndRespectTheActivationChoice() {
+        let previews = SetupWindowPresentationModel.make(from: SetupWindowSnapshot(
+            selectedTerminal: .rex, tabActivation: .background
+        )).previews
+        XCTAssertEqual(previews.general.terminal, .rex)
+        XCTAssertEqual(previews.general.destination, .newTab)
+        XCTAssertEqual(previews.general.frontmostScreen, .existingScreen)
+        XCTAssertEqual(previews.github.destination, .newTabPerRow)
+        XCTAssertEqual(previews.github.rowNumbers, [1, 2, 3])
+    }
+
     func testCmuxAccessDeniedAndNotRunningRemainDifferentProblems() {
         let denied = snapshot(selectedTerminal: .cmux) {
             $0.terminalInstallations = [.init(terminal: .cmux, isInstalled: true)]

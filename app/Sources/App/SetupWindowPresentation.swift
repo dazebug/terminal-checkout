@@ -182,6 +182,8 @@ enum SetupWindowProblemCopy: Equatable {
     case cmuxNotRunning(CmuxChannel)
     case cmuxAccessDenied(CmuxChannel)
     case cmuxCheckFailed(CmuxChannel, detail: String)
+    case rexNotRunning
+    case rexRemoteControlOff
     case warpAccessibilityRequired
     case toolUnavailable(name: String)
     case criticalToolUnavailable(name: String)
@@ -400,8 +402,9 @@ enum SetupWindowPresentationModel {
             current.append(.init(severity: .error, copy: .appSocketUnavailable))
         }
 
+        let selectedRexMissing = snapshot.selectedTerminal == .rex && snapshot.rexConnection == .notInstalled
         if snapshot.selectedTerminal.cmuxChannel == nil,
-           snapshot.isInstalled(snapshot.selectedTerminal) == false {
+           selectedRexMissing || snapshot.isInstalled(snapshot.selectedTerminal) == false {
             current.append(.init(
                 severity: .error,
                 copy: .selectedTerminalNotInstalled(snapshot.selectedTerminal)
@@ -434,8 +437,18 @@ enum SetupWindowPresentationModel {
             case .unknown(let code): issue = .unknown(code)
             }
             problems.append(.init(severity: .warning, copy: .iTermAutomation(issue)))
-        case .wezterm, .rex:
+        case .wezterm:
             break
+        case .rex:
+            guard snapshot.isInstalled(.rex) != false else { return }
+            switch snapshot.rexConnection {
+            case .notRunning:
+                problems.append(.init(severity: .warning, copy: .rexNotRunning))
+            case .remoteControlOff where snapshot.tabActivation == .foreground:
+                problems.append(.init(severity: .warning, copy: .rexRemoteControlOff))
+            case .notInstalled, .reachable, .remoteControlOff, nil:
+                break
+            }
         case .warp:
             guard snapshot.isInstalled(.warp) != false,
                   !snapshot.warpAccessibilityGranted,

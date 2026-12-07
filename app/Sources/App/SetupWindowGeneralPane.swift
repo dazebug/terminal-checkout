@@ -113,6 +113,7 @@ enum SetupWindowGeneralAction: CaseIterable, Hashable {
     case reshowInstall
     case openCmuxConfig
     case refreshCmuxStatus
+    case refreshRexStatus
 }
 
 final class SetupWindowGeneralPane: NSView {
@@ -144,6 +145,10 @@ final class SetupWindowGeneralPane: NSView {
     private let terminalDetailRow: SetupWindowGeneralPopoverRow
     private let toolDetailRows: [String: SetupWindowGeneralPopoverRow]
     private let cmuxActionsRow: NSStackView
+    private lazy var rexRefreshButton = generalButton(
+        localized("app.setup.action.refreshRexStatus"), action: .refreshRexStatus,
+        roleQualifier: "connection-details.rex-refresh"
+    )
     private let mainContentStack = NSStackView()
     private let leftColumn = NSStackView()
     private let languageSection = NSStackView()
@@ -159,6 +164,7 @@ final class SetupWindowGeneralPane: NSView {
     var previewCaptionForTesting: String { previewCaption.stringValue }
     var terminalDetailTitleForTesting: String { terminalDetailRow.titleLabel.stringValue }
     var terminalDetailValueForTesting: String { terminalDetailRow.valueTextForTesting }
+    var rexRefreshButtonForTesting: NSButton { rexRefreshButton }
     var wrappingStatusLabelsForTesting: [NSTextField] {
         [terminalTestResultLabel, extensionStatusExplanation, cmuxFeedbackLabel,
          languageNoteLabel, hintLabel, previewCaption]
@@ -506,6 +512,7 @@ final class SetupWindowGeneralPane: NSView {
         }
         content.addArrangedSubview(cmuxFeedbackLabel)
         content.addArrangedSubview(cmuxActionsRow)
+        content.addArrangedSubview(rexRefreshButton)
 
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 356, height: 370))
         root.addSubview(content)
@@ -634,6 +641,7 @@ final class SetupWindowGeneralPane: NSView {
         let requestRecorded = Self.hasRequestRecord(state.presentation)
         popoverRequestDot.update(tone: requestRecorded ? .success : .warning)
         cmuxActionsRow.isHidden = state.terminal.cmuxChannel == nil
+        rexRefreshButton.isHidden = state.terminal != .rex
     }
 
     private func updateTestResult(_ state: SetupWindowGeneralPaneState) {

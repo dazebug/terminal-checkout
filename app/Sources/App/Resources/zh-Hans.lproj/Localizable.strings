@@ -20,6 +20,9 @@
 "app.error.cmux.notInstalled" = "未安装 cmux。请安装 cmux 或检查其安装位置。";
 "app.error.cmux.rpcFailed" = "cmux RPC 失败：%@";
 "app.error.cmux.socketDenied" = "cmux 拒绝了套接字连接 — socket control mode 不是 automation。请在 cmux 设置 → Automation 中启用，或将 ~/.config/cmux/cmux.json 中的 automation.socketControlMode 改为 \"automation\"。";
+"app.error.rex.notFound" = "请安装 Rex 并确认其 CLI 可用。";
+"app.error.rex.notReachable" = "Rex 连接失败：%@";
+"app.error.rex.rpcFailed" = "Rex RPC 失败：%@";
 "app.language.followSystem" = "跟随系统语言";
 "app.language.note" = "本应用绘制的文字会立即改变。系统对话框（文件选择器、警告）从下次启动起使用该语言。";
 "app.language.restartDeferred" = "正在传送 claude 输入，因此现在不会重新启动。请在传送完成后再按一次。";
@@ -74,6 +77,8 @@
 "app.setup.action.openSlackSettings" = "打开 Slack 设置";
 "app.setup.action.openTerminalSettings" = "选择其他终端";
 "app.setup.action.refreshCmuxStatus" = "再次检查 cmux 状态";
+"app.setup.action.openRex" = "打开 Rex";
+"app.setup.action.refreshRexStatus" = "重新检查 Rex 状态";
 "app.setup.action.registerManifest" = "注册或更新 Native Host";
 "app.setup.action.showAppInstallHelp" = "查看重新安装应用的步骤";
 "app.setup.action.showClaudeInstallHelp" = "查看 claude 安装说明";
@@ -185,6 +190,8 @@
 "app.setup.general.status.rex.notInstalled" = "Rex 未安装";
 "app.setup.general.status.rex.notRunning" = "无法连接 Rex";
 "app.setup.general.status.rex.remoteControlOff" = "前台标签页需要 Remote Control";
+"app.setup.problem.rex.notRunning.cause" = "打开后台标签页时，Rex 必须正在运行。打开前台标签页时，会在需要时启动 Rex。";
+"app.setup.problem.rex.remoteControlOff.cause" = "使用“%1$@”时，请在 Rex 设置 → General → Remote Control 中启用远程控制。“%2$@”无需此设置。";
 "app.setup.general.status.iterm.automationAllowed" = "自动化已允许";
 "app.setup.general.status.iterm.permissionDenied" = "权限被拒绝";
 "app.setup.general.status.iterm.permissionNeeded" = "待授权";

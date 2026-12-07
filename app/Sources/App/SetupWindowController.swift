@@ -298,6 +298,7 @@ struct SetupWindowControllerEffects {
     let writeClipboard: (String) -> Bool
     let fileExists: (URL) -> Bool
     let openURL: (URL) -> Bool
+    let openApplication: (String) -> Bool
     let runTerminal: (String, Terminal) throws -> Void
     let relaunch: () throws -> Void
     let terminate: () -> Void
@@ -312,6 +313,11 @@ struct SetupWindowControllerEffects {
         },
         fileExists: { FileManager.default.fileExists(atPath: $0.path) },
         openURL: { NSWorkspace.shared.open($0) },
+        openApplication: { bundleID in
+            let workspace = NSWorkspace.shared
+            guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+            return workspace.open(url)
+        },
         runTerminal: { command, terminal in
             _ = try runInTerminal(command: command, terminal: terminal)
         },
@@ -931,6 +937,8 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             .openAccessibilitySettings: #selector(openAccessibilitySettings),
             .openCmuxConfig: #selector(openCmuxConfig),
             .refreshCmuxStatus: #selector(refreshCmuxStatus),
+            .refreshRexStatus: #selector(refreshRexStatus),
+            .openRex: #selector(openRex),
             .restartApp: #selector(restartApp),
             .openTerminalSettings: #selector(openTerminalSettings),
             .openSlackSettings: #selector(openSlackSettings),
@@ -954,6 +962,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             .reshowInstall: #selector(reshowInstall),
             .openCmuxConfig: #selector(openCmuxConfig),
             .refreshCmuxStatus: #selector(refreshCmuxStatus),
+            .refreshRexStatus: #selector(refreshRexStatus),
         ]
     }
 
@@ -1393,6 +1402,12 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
     @objc private func refreshCmuxStatus() {
         cmuxFeedback = nil
         refresh()
+    }
+
+    @objc private func refreshRexStatus() { refresh() }
+
+    @objc private func openRex() {
+        if !effects.openApplication(rexBundleID) { NSSound.beep() }
     }
 
     @objc private func openCmuxConfig() {

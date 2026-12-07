@@ -260,6 +260,60 @@ final class SetupWindowControllerActionTests: XCTestCase {
         XCTAssertFalse(checklist.guideStepsContainer.isHiddenOrHasHiddenAncestor)
     }
 
+    func testRexSharedActionsOpenOnlyOnClickAndRefreshBothStatusSurfaces() throws {
+        let effects = SetupWindowControllerEffectsStub()
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer { PermissionChecker.rexConnectionStatusProvider = savedProvider }
+        var status = RexConnectionStatus.notRunning
+        PermissionChecker.rexConnectionStatusProvider = { status }
+        let controller = makeController(.rex, effects: effects.dependencies)
+        let window = try XCTUnwrap(controller.window)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        let block = try XCTUnwrap(controller.sharedPanelForTesting.problemBlockViews.first {
+            $0.problem.copy == .rexNotRunning
+        })
+        XCTAssertTrue(effects.openedApplicationIDs.isEmpty)
+        let open = try XCTUnwrap(block.actionButtons.first {
+            $0.action == NSSelectorFromString("openRex")
+        })
+        let refresh = try XCTUnwrap(block.actionButtons.first {
+            $0.action == NSSelectorFromString("refreshRexStatus")
+        })
+        sendAction(open)
+        XCTAssertEqual(effects.openedApplicationIDs, [rexBundleID])
+
+        status = .reachable
+        sendAction(refresh)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        XCTAssertTrue(block.isHidden)
+        XCTAssertEqual(controller.generalPaneForTesting.terminalDetailValueForTesting, localized("app.setup.general.status.reachable"))
+
+        status = .notRunning
+        sendAction(controller.generalPaneForTesting.rexRefreshButtonForTesting)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        XCTAssertFalse(block.isHidden)
+        XCTAssertEqual(controller.generalPaneForTesting.terminalDetailValueForTesting, localized("app.setup.general.status.rex.notRunning"))
+        XCTAssertEqual(effects.openedApplicationIDs, [rexBundleID])
+    }
+
+    func testRexTerminalTestFailureUsesSelectedLanguage() throws {
+        let effects = SetupWindowControllerEffectsStub()
+        effects.terminalRunner = { _, terminal in
+            XCTAssertEqual(terminal, .rex)
+            throw TerminalError.rexRPCFailed("write")
+        }
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer { PermissionChecker.rexConnectionStatusProvider = savedProvider }
+        PermissionChecker.rexConnectionStatusProvider = { .reachable }
+        AppLocalization.tagOverrideForTesting = "ko"
+        let controller = makeController(.rex, effects: effects.dependencies)
+        let window = try XCTUnwrap(controller.window)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        sendAction(controller.generalPaneForTesting.terminalTestButton)
+        let expected = localized("app.test.failed", localized("app.error.rex.rpcFailed", "write"))
+        try pump(until: { controller.generalPaneForTesting.terminalTestResultTextForTesting == expected }, in: window)
+    }
+
     func testATerminalTestFailureIsTranslatedWhenItIsDrawn() throws {
         let effects = SetupWindowControllerEffectsStub()
         effects.terminalRunner = { _, _ in throw TerminalError.cmuxSocketDenied }
@@ -339,6 +393,7 @@ private final class SetupWindowControllerEffectsStub {
     var workspaceOpenSucceeds = false
     var checkedPaths: [String] = []
     var openedURLs: [URL] = []
+    var openedApplicationIDs: [String] = []
     var terminalRunner: (String, Terminal) throws -> Void = { _, _ in }
     var relaunchCount = 0
     var relaunchError: Error?
@@ -359,6 +414,10 @@ private final class SetupWindowControllerEffectsStub {
                 guard let self else { return false }
                 self.openedURLs.append(url)
                 return self.workspaceOpenSucceeds
+            },
+            openApplication: { [weak self] bundleID in
+                self?.openedApplicationIDs.append(bundleID)
+                return self != nil
             },
             runTerminal: { [weak self] command, terminal in
                 try self?.terminalRunner(command, terminal)
