@@ -218,7 +218,7 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
             .init(terminal: .iterm, automation: .granted, cmux: .reachable, accessibilityGranted: true,
                   expectedKey: "app.setup.general.status.terminalNotInstalled", isInstalled: false),
             .init(terminal: .cmux, automation: .granted, cmux: .reachable, accessibilityGranted: true,
-                  expectedKey: "app.setup.general.status.cmux.reachable"),
+                  expectedKey: "app.setup.general.status.reachable"),
             .init(terminal: .cmuxNightly, automation: .granted, cmux: .denied, accessibilityGranted: true,
                   expectedKey: "app.setup.general.status.cmux.accessDenied"),
             .init(terminal: .cmux, automation: .granted, cmux: .denied, accessibilityGranted: true,

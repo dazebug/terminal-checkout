@@ -775,7 +775,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             case .remoteControlOff:
                 return .init(text: localized("app.setup.general.status.rex.remoteControlOff"), tone: .warning)
             case .reachable:
-                return .init(text: localized("app.setup.general.status.rex.reachable"), tone: .success)
+                return .init(text: localized("app.setup.general.status.reachable"), tone: .success)
             }
         case .cmux, .cmuxNightly:
             guard let channel = terminal.cmuxChannel,
@@ -784,7 +784,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             }
             switch status {
             case .reachable:
-                return .init(text: localized("app.setup.general.status.cmux.reachable"), tone: .success)
+                return .init(text: localized("app.setup.general.status.reachable"), tone: .success)
             case .notInstalled:
                 return .init(text: localized("app.setup.general.status.cmux.notInstalled"), tone: .error)
             case .denied:

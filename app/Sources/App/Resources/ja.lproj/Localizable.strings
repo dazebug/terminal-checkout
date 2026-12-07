@@ -177,7 +177,7 @@
 "app.setup.general.request.waiting" = "拡張機能のリクエストはまだありません";
 "app.setup.general.terminal.title" = "ターミナル";
 "app.setup.general.status.terminalNotInstalled" = "ターミナル未インストール";
-"app.setup.general.status.cmux.reachable" = "接続可能";
+"app.setup.general.status.reachable" = "接続可能";
 "app.setup.general.status.cmux.accessDenied" = "アクセス拒否";
 "app.setup.general.status.cmux.notRunning" = "未起動";
 "app.setup.general.status.cmux.notInstalled" = "cmux 未インストール";
@@ -185,7 +185,6 @@
 "app.setup.general.status.rex.notInstalled" = "Rex 未インストール";
 "app.setup.general.status.rex.notRunning" = "Rex に接続できません";
 "app.setup.general.status.rex.remoteControlOff" = "前面に表示するタブには Remote Control が必要";
-"app.setup.general.status.rex.reachable" = "接続可能";
 "app.setup.general.status.iterm.automationAllowed" = "オートメーション許可済み";
 "app.setup.general.status.iterm.permissionDenied" = "権限が拒否されました";
 "app.setup.general.status.iterm.permissionNeeded" = "許可待ち";

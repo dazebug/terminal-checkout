@@ -177,7 +177,7 @@
 "app.setup.general.request.waiting" = "아직 확장 요청이 없습니다";
 "app.setup.general.terminal.title" = "터미널";
 "app.setup.general.status.terminalNotInstalled" = "터미널 미설치";
-"app.setup.general.status.cmux.reachable" = "연결 가능";
+"app.setup.general.status.reachable" = "연결 가능";
 "app.setup.general.status.cmux.accessDenied" = "접근 거부";
 "app.setup.general.status.cmux.notRunning" = "실행 중 아님";
 "app.setup.general.status.cmux.notInstalled" = "cmux 미설치";
@@ -185,7 +185,6 @@
 "app.setup.general.status.rex.notInstalled" = "Rex 미설치";
 "app.setup.general.status.rex.notRunning" = "Rex에 연결할 수 없음";
 "app.setup.general.status.rex.remoteControlOff" = "앞에 표시할 탭에는 Remote Control 필요";
-"app.setup.general.status.rex.reachable" = "연결 가능";
 "app.setup.general.status.iterm.automationAllowed" = "자동화 허용됨";
 "app.setup.general.status.iterm.permissionDenied" = "권한 거부";
 "app.setup.general.status.iterm.permissionNeeded" = "권한 요청 전";

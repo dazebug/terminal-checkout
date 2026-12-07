@@ -177,7 +177,7 @@
 "app.setup.general.request.waiting" = "尚未收到扩展程序请求";
 "app.setup.general.terminal.title" = "终端";
 "app.setup.general.status.terminalNotInstalled" = "终端未安装";
-"app.setup.general.status.cmux.reachable" = "可连接";
+"app.setup.general.status.reachable" = "可连接";
 "app.setup.general.status.cmux.accessDenied" = "套接字受限";
 "app.setup.general.status.cmux.notRunning" = "cmux 未启动";
 "app.setup.general.status.cmux.notInstalled" = "cmux 未安装";
@@ -185,7 +185,6 @@
 "app.setup.general.status.rex.notInstalled" = "Rex 未安装";
 "app.setup.general.status.rex.notRunning" = "无法连接 Rex";
 "app.setup.general.status.rex.remoteControlOff" = "前台标签页需要 Remote Control";
-"app.setup.general.status.rex.reachable" = "可连接";
 "app.setup.general.status.iterm.automationAllowed" = "自动化已允许";
 "app.setup.general.status.iterm.permissionDenied" = "权限被拒绝";
 "app.setup.general.status.iterm.permissionNeeded" = "待授权";

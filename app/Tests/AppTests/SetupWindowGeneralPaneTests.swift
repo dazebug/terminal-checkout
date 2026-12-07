@@ -225,7 +225,7 @@ final class SetupWindowGeneralPaneTests: XCTestCase {
     }
 
     func testNightlyCmuxConnectionDetailsKeepsItsChannelNameAndStatus() throws {
-        let expected = localized("app.setup.general.status.cmux.reachable")
+        let expected = localized("app.setup.general.status.reachable")
         let fixture = makePane(state: makeState(
             terminal: .cmuxNightly,
             terminalStatus: .init(text: expected, tone: .success)
