@@ -32,12 +32,9 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
     }
 
     private let locales = ["en", "ko", "ja", "zh-Hans", "zh-Hant"]
+    private var savedDefaults: [String: Any?] = [:]
     private var savedResources: String?
     private var savedTagOverride: String?
-    private var savedTerminal: Terminal!
-    private var savedLastRequestAt: Date?
-    private var savedTools: [String: Bool]?
-    private var savedExecutables: [String: Bool]?
     private var savedInstallProvider: (Terminal) -> Bool = { _ in true }
     private var savedAutomationProvider: () -> AutomationStatus = { .granted }
     private var savedCmuxProvider: (CmuxChannel) -> CmuxSocketStatus = { _ in .reachable }
@@ -46,12 +43,10 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        let keys = ["terminal", "tabActivation", "lastRequestAt", "toolAvailability", "toolExecutables"]
+        savedDefaults = Dictionary(uniqueKeysWithValues: keys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
         savedResources = AppLocalization.resourcesPath
         savedTagOverride = AppLocalization.tagOverrideForTesting
-        savedTerminal = Settings.terminal
-        savedLastRequestAt = Settings.lastRequestAt
-        savedTools = Settings.toolAvailability
-        savedExecutables = Settings.toolExecutables
         savedInstallProvider = PermissionChecker.terminalInstallationStatusProvider
         savedAutomationProvider = PermissionChecker.iTermAutomationStatusProvider
         savedCmuxProvider = PermissionChecker.cmuxSocketStatusProvider
@@ -64,12 +59,11 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
     }
 
     override func tearDown() {
+        for (key, value) in savedDefaults {
+            UserDefaults.standard.set(value, forKey: key)
+        }
         AppLocalization.resourcesPath = savedResources
         AppLocalization.tagOverrideForTesting = savedTagOverride
-        Settings.terminal = savedTerminal
-        Settings.lastRequestAt = savedLastRequestAt
-        Settings.toolAvailability = savedTools
-        Settings.toolExecutables = savedExecutables
         PermissionChecker.terminalInstallationStatusProvider = savedInstallProvider
         PermissionChecker.iTermAutomationStatusProvider = savedAutomationProvider
         PermissionChecker.cmuxSocketStatusProvider = savedCmuxProvider
@@ -86,10 +80,8 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
 
     func testRexConnectionStatesAppearInGeneralWithTheirTone() throws {
         let savedProvider = PermissionChecker.rexConnectionStatusProvider
-        let savedActivation = Settings.tabActivation
         defer {
             PermissionChecker.rexConnectionStatusProvider = savedProvider
-            Settings.tabActivation = savedActivation
         }
         AppLocalization.tagOverrideForTesting = "en"
         PermissionChecker.rexConnectionStatusProvider = { .reachable }

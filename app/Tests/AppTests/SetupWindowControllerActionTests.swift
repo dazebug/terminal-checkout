@@ -4,12 +4,7 @@ import XCTest
 @testable import App
 
 final class SetupWindowControllerActionTests: XCTestCase {
-    private var savedTerminal: Terminal!
-    private var savedLanguage: String!
-    private var savedBaseDirectory: String!
-    private var savedLastRequestAt: Date?
-    private var savedTools: [String: Bool]?
-    private var savedExecutables: [String: Bool]?
+    private var savedDefaults: [String: Any?] = [:]
     private var savedResources: String?
     private var savedTagOverride: String?
     private var savedInstallationProvider: (Terminal) -> Bool = { _ in false }
@@ -17,12 +12,8 @@ final class SetupWindowControllerActionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        savedTerminal = Settings.terminal
-        savedLanguage = Settings.language
-        savedBaseDirectory = Settings.baseDirectory
-        savedLastRequestAt = Settings.lastRequestAt
-        savedTools = Settings.toolAvailability
-        savedExecutables = Settings.toolExecutables
+        let keys = ["terminal", languagePreferenceKey, "baseDirectory", "lastRequestAt", "toolAvailability", "toolExecutables"]
+        savedDefaults = Dictionary(uniqueKeysWithValues: keys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
         savedResources = AppLocalization.resourcesPath
         savedTagOverride = AppLocalization.tagOverrideForTesting
         savedInstallationProvider = PermissionChecker.terminalInstallationStatusProvider
@@ -34,16 +25,14 @@ final class SetupWindowControllerActionTests: XCTestCase {
     }
 
     override func tearDown() {
-        Settings.terminal = savedTerminal
-        Settings.language = savedLanguage
-        Settings.baseDirectory = savedBaseDirectory
-        Settings.lastRequestAt = savedLastRequestAt
-        Settings.toolAvailability = savedTools
-        Settings.toolExecutables = savedExecutables
+        for (key, value) in savedDefaults {
+            UserDefaults.standard.set(value, forKey: key)
+        }
         AppLocalization.resourcesPath = savedResources
         AppLocalization.tagOverrideForTesting = savedTagOverride
         PermissionChecker.terminalInstallationStatusProvider = savedInstallationProvider
         PermissionChecker.cmuxSocketStatusProvider = savedCmuxStatusProvider
+        NotificationCenter.default.post(name: .terminalCheckoutLanguageChanged, object: nil)
         super.tearDown()
     }
 
