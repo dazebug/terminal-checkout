@@ -9,13 +9,14 @@ public enum TerminalSessionHandle {
     /// server that created the surface: with two channels installed, unpinned discovery can
     /// reach the other channel's server, where this surface id does not exist.
     case cmux(surfaceID: String, workspaceID: String, cliPath: String, socketPath: String?)
+    case rex(sessionID: String, blockID: String, cliPath: String)
     /// Warp has neither a CLI nor AppleScript that can address a pane, so the socket of the injection helper running inside the pane is the only channel. Even the tty is learned by asking that helper (`ClaudeInjector.warpHelperTTY`).
     case warp(helperSocket: String)
     /// No delivery path (the WezTerm fallback launch, a Warp helper that could not be prepared, and so on).
     case none
 
-    /// Can a screen read be asserted to belong to this session? iTerm2, WezTerm and cmux read
-    /// exactly that screen by session, pane or surface id, whereas Warp only ever reads "the
+    /// Can a screen read be asserted to belong to this session? iTerm2, WezTerm, cmux and Rex read
+    /// exactly that screen by session, pane, surface or block id, whereas Warp only ever reads "the
     /// focused pane" — so only that one needs a pane proof.
     var screenNeedsPaneProof: Bool {
         if case .warp = self { return true }
@@ -1124,6 +1125,9 @@ public func deliverClaudeInputs(
         case .cmux(let surfaceID, _, let cliPath, let socketPath):
             ttyPath = cmuxQueryTTY(cliPath: cliPath, socketPath: socketPath, surfaceID: surfaceID)
             timeline?.step(ttyPath == nil ? "failed waiting for the cmux surface tty" : "cmux surface tty ready")
+        case .rex(let sessionID, let blockID, let cliPath):
+            ttyPath = RexClaudeIO(rpc: RexRPC(cliPath: cliPath), sessionID: sessionID, blockID: blockID).queryTTY()
+            timeline?.step(ttyPath == nil ? "failed waiting for the Rex block tty" : "Rex block tty ready")
         case .warp(let socket):
             // Without reading the screen there is no way to confirm claude received the input, and a CR sent without that confirmation submits an empty line while input claude discarded is recorded as "delivered" (measured).
             // So on Warp the Accessibility permission is a **hard requirement** for buttons that schedule claude input — it has nothing to do with running the command itself, and the log records that difference
@@ -1160,6 +1164,7 @@ public func deliverClaudeInputs(
         let sessionIsUnchanged: () -> Bool = {
             probeAcceptingClaudePID(ttyName: ttyName, ttyPath: ttyPath) == claudePID
         }
+        let rexScreenLog = RexScreenReadLog()
         let io = ClaudeSessionIO(
             sendKeys: { keys in
                 sendKeys(
@@ -1167,7 +1172,7 @@ public func deliverClaudeInputs(
                     sessionIsUnchanged: sessionIsUnchanged
                 )
             },
-            screenText: { screenText(of: handle) },
+            screenText: { screenText(of: handle, rexScreenLog: rexScreenLog) },
             confirmSession: { limit in
                 waitUntilClaudeAcceptsInput(
                     ttyName: ttyName, ttyPath: ttyPath,
@@ -1187,6 +1192,7 @@ public func deliverClaudeInputs(
         let sent = submitClaudeInputs(
             inputs, io: io, betweenInputTimeout: betweenInputTimeout, timeline: timeline,
             onDeliveryEnd: {
+                rexScreenLog.forget()
                 if case .cmux(let surfaceID, _, _, _) = handle {
                     CmuxRPCFailureLog.forgetScreenReadFailures(surface: surfaceID)
                 }
@@ -1423,6 +1429,8 @@ private func sendKeys(
                 return false
             }
         }
+    case .rex(let sessionID, let blockID, let cliPath):
+        return RexClaudeIO(rpc: RexRPC(cliPath: cliPath), sessionID: sessionID, blockID: blockID).write(text)
     case .warp(let socket):
         // The helper puts bytes straight into our pane's tty input queue (TIOCSTI) — independent of focus, and unable to leak into another pane or another app. That is why synthetic keystrokes are not used.
         // The expected PID rides along so the helper can also check "the process that will read this tty right now" — we can only look before sending, and who reads what was put in the queue is decided only there
@@ -1444,7 +1452,7 @@ private func sendKeys(
 }
 
 /// The session's current screen text, used to confirm typing was reflected. nil on a failed read or a vanished session.
-private func screenText(of handle: TerminalSessionHandle) -> String? {
+private func screenText(of handle: TerminalSessionHandle, rexScreenLog: RexScreenReadLog) -> String? {
     switch handle {
     case .iterm(let sessionID, _):
         guard let result = try? runAppleScript(
@@ -1477,6 +1485,10 @@ private func screenText(of handle: TerminalSessionHandle) -> String? {
             CmuxRPCFailureLog.recordScreenReadFailure(surface: surfaceID, message: message)
             return nil
         }
+    case .rex(let sessionID, let blockID, let cliPath):
+        return rexScreenLog.read(
+            RexClaudeIO(rpc: RexRPC(cliPath: cliPath), sessionID: sessionID, blockID: blockID)
+        )
     case .warp:
         // What Accessibility reads is "the focused pane in Warp", with no guarantee it is ours.
         // It is nevertheless safe because input does not travel this path (see `warpScreenText`) — reading someone else's pane makes the pane proof and the reflection check fail, which sends us back to a retry, and if it fails for good nothing is submitted
