@@ -39,9 +39,9 @@ final class RexLaunchTests: XCTestCase {
                 return (0, #"{"window_id":"window:abc","block_ids":["block:456"],"revision":2}"#, "")
             case "session.create":
                 return (0, #"{"session_id":"session:123","initial_windows":[{"window_id":"window:abc","block_ids":["block:456"]}]}"#, "")
-            case "com.superlogical.terminal.input_mode":
+            case "input_mode":
                 return (0, #"{"echo":false,"canonical":false,"signals":false}"#, "")
-            case "com.superlogical.terminal.write":
+            case "write":
                 let data = try XCTUnwrap(params["data"] as? String)
                 return (0, #"{"bytes_written":\#(data.utf8.count)}"#, "")
             default:

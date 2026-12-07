@@ -67,12 +67,12 @@ public enum RexAPIMethod: String {
 }
 
 public enum RexBlockMethod: String {
-    case write = "com.superlogical.terminal.write"
-    case process = "com.superlogical.terminal.process"
-    case inputMode = "com.superlogical.terminal.input_mode"
-    case size = "com.superlogical.terminal.size"
-    case format = "com.superlogical.terminal.format"
-    case blobRead = "com.superlogical.terminal.blob_read"
+    case write
+    case process
+    case inputMode = "input_mode"
+    case size
+    case format
+    case blobRead = "blob_read"
 }
 
 func rexAPIArguments(_ method: RexAPIMethod) -> [String] {

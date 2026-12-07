@@ -46,7 +46,7 @@ The settings window distinguishes four cases because they call for different use
 **Source:** live Rex keyboard, block targeting, and Claude input probes, 2026-12-08
 **Revisit when:** Rex changes keyboard encoding, paste framing, or the CLI's default session resolution
 
-With kitty keyboard flag 1, `send-key` encoded Ctrl+U as `CSI 117;5u` instead of the byte Claude expects. The `paste` path wrapped text in bracketed-paste delimiters. Use `com.superlogical.terminal.write` for command text, Claude input, and control bytes, carrying user text as UTF-8 JSON on stdin to avoid Foundation's argv and environment normalization. The write response counts bytes accepted by the queue. The shared screen check establishes whether the body became visible before submission.
+With kitty keyboard flag 1, `send-key` encoded Ctrl+U as `CSI 117;5u` instead of the byte Claude expects. The `paste` path wrapped text in bracketed-paste delimiters. Use the block's `write` method (`rex api list` shows `com.superlogical.terminal.write`) for command text, Claude input, and control bytes, carrying user text as UTF-8 JSON on stdin to avoid Foundation's argv and environment normalization. The write response counts bytes accepted by the queue. The shared screen check establishes whether the body became visible before submission.
 
 A block selector `-b` without `-s` resolves in the session of `REX_BLOCK`. An inherited terminal environment can therefore direct a lookup to the caller's session. Pass both session and block IDs, including for screen reads. The local server authenticates by peer UID. A process running as the same user is inside that trust boundary, and explicit routing addresses accidental target selection within it.
 

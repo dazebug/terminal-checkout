@@ -31,10 +31,16 @@ final class RexControlTests: XCTestCase {
 
     func testRPCArgumentsUseFixedMethodsAndDisableAutostart() throws {
         XCTAssertEqual(rexAPIArguments(.newWindow), ["--autostart=false", "api", "call", "session.new_window", "-"])
-        XCTAssertEqual(try rexBlockArguments(.write, sessionID: session, blockID: block), [
-            "--autostart=false", "block", "call", "-s", session, "-b", block,
-            "com.superlogical.terminal.write", "-",
-        ])
+        // These are the block methods listed by Rex when the qualified write name is refused.
+        let methods: [(RexBlockMethod, String)] = [
+            (.write, "write"), (.process, "process"), (.inputMode, "input_mode"),
+            (.size, "size"), (.format, "format"), (.blobRead, "blob_read"),
+        ]
+        for (method, name) in methods {
+            XCTAssertEqual(try rexBlockArguments(method, sessionID: session, blockID: block), [
+                "--autostart=false", "block", "call", "-s", session, "-b", block, name, "-",
+            ])
+        }
     }
 
     func testInvalidIdentifiersNeverReachProcessRunner() throws {
