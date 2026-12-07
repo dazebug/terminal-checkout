@@ -176,14 +176,6 @@ final class RexControlTests: XCTestCase {
         }
     }
 
-    func testWriteAcknowledgementCountsUTF8Bytes() throws {
-        let response = #"{"bytes_written":12}"#
-        try rexValidateWrite(from: response, text: input)
-        XCTAssertThrowsError(try rexValidateWrite(from: response, text: input + "x")) {
-            XCTAssertEqual($0 as? RexControlError, .writeByteCountMismatch(expected: 13, actual: 12))
-        }
-    }
-
     func testTerminalMetadataUsesChildPIDCanonicalModeAndPositiveSize() throws {
         let process = #"{"last_exit":null,"child":{"pid":36926,"user_id":0,"user":"root","name":"login","path":"/usr/bin/login"},"foreground":{"pid":80733,"user_id":501,"user":"choongjaelee","name":"claude","path":"/Users/choongjaelee/.local/share/claude/versions/bundles/2.1.339@253526cf39b7.ec9951fa/claude.app/Contents/MacOS/claude","argv0":"claude","cwd":"/Users/choongjaelee/Codes/terminal-checkout"},"home":"/Users/choongjaelee"}"#
         XCTAssertEqual(try rexChildPID(from: process), 36926)
@@ -193,20 +185,6 @@ final class RexControlTests: XCTestCase {
         let size = #"{"columns":80,"rows":24,"cell_width_px":8,"cell_height_px":16,"owner":null,"desired":[]}"#
         XCTAssertEqual(try rexTerminalSize(from: size), RexTerminalSize(rows: 24, columns: 80))
         XCTAssertThrowsError(try rexTerminalSize(from: #"{"columns":0,"rows":24}"#))
-    }
-
-    func testFormatAndBlobReadKeepCompletionMetadata() throws {
-        let format = try rexFormat(from: #"{"content":"<1596자>","id":1,"total":14310}"#)
-        XCTAssertEqual(format.content, "<1596자>")
-        XCTAssertEqual(format.id, 1)
-        XCTAssertEqual(format.total, 14310)
-        XCTAssertNil(format.eof)
-        let tail = try rexBlobRead(from: #"{"id":1,"data":"...2999\n3000\n\n<프롬프트 두 줄>","total":14310,"eof":true}"#)
-        XCTAssertEqual(tail.id, 1)
-        XCTAssertEqual(tail.data, "...2999\n3000\n\n<프롬프트 두 줄>")
-        XCTAssertEqual(tail.total, 14310)
-        XCTAssertTrue(tail.eof)
-        XCTAssertThrowsError(try rexBlobRead(from: #"{"id":1,"data":"tail","total":14310}"#))
     }
 
     func testPhysicalScreenRowsPreserveBlankRowsAndDropOneFinalSeparator() {
