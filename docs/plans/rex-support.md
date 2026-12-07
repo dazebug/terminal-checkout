@@ -4,7 +4,7 @@
 - 대상: terminal-checkout · `app/` · `extension/` · 설치 및 문서
 - 시작 커밋: `1ba5c48`
 - 기준 트리: `/Users/choongjaelee/Codes/terminal-checkout/.claude/worktrees/rex-support-review` (`worktree-rex-support-review`) · 작업 트리: `/Users/choongjaelee/Codes/terminal-checkout-rex-support-work` (`rex-support-work`)
-- 현재: R1 준비 · 마지막 승격 50b1bc7 · 리뷰 중 없음 · 게이트 미실행
+- 현재: R1 · 마지막 승격 c1ca5f4 · 리뷰 중 없음 · 게이트 그린(드라이버)
 - 최근 검증자 판정: 설계 리뷰(드라이버): 반박 8건 반영 — 이 계획으로 시작하는 데 합의한다: yes · 원문 없음(드라이버 직접)
 
 ## 배경 — 확인한 원천
@@ -80,7 +80,7 @@ PR·이슈 목록의 배치는 각 행의 명령, 입력과 결과를 대응시�
 
 | # | 항목 | 부류 | 확정 결함 | 파일 집합 | 의존 | 상태 | 근거 | 승격 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| 1 | Rex CLI 탐색과 유한한 stdin RPC를 제공한다. 읽기 전용 연결 확인, API/블록 호출 형식, typed 결과·실패, 생성 ID 및 쓰기 바이트 수 검증을 고정한다. 기존 `runProcess(input:)` 를 사용한다. | CLI 전송 | — | 신규 `app/Sources/Core/RexControl.swift` · `app/Tests/CoreTests/RexControlTests.swift` | D11·D12의 CLI·RPC 계약 | todo | | |
+| 1 | Rex CLI 탐색과 유한한 stdin RPC를 제공한다. 읽기 전용 연결 확인, API/블록 호출 형식, typed 결과·실패, 생성 ID 및 쓰기 바이트 수 검증을 고정한다. 기존 `runProcess(input:)` 를 사용한다. | CLI 전송 | — | 신규 `app/Sources/Core/RexControl.swift` · `app/Tests/CoreTests/RexControlTests.swift` | D11·D12·D15의 CLI·RPC 계약 | verified | `/usr/bin/env CLANG_MODULE_CACHE_PATH=/Users/choongjaelee/Codes/terminal-checkout-rex-support-work/.git/tc-clang-cache /usr/bin/swift build --build-tests --disable-sandbox --package-path /Users/choongjaelee/Codes/terminal-checkout-rex-support-work/app --scratch-path /Users/choongjaelee/Codes/terminal-checkout-rex-support-work/.git/tc-swift-build --cache-path /Users/choongjaelee/Codes/terminal-checkout-rex-support-work/.git/tc-swift-cache --config-path /Users/choongjaelee/Codes/terminal-checkout-rex-support-work/.git/tc-swift-config --security-path /Users/choongjaelee/Codes/terminal-checkout-rex-support-work/.git/tc-swift-security` → 종료 0, `Build complete! (7.58초)`. 구현 전 동일 빌드 종료 1, `cannot find 'rexCLICandidatePaths' in scope` · 마지막 줄 `error: Build failed`. `/usr/bin/xcrun xctest -XCTest CoreTests.RexControlTests /Users/choongjaelee/Codes/terminal-checkout-rex-support-work/.git/tc-swift-build/out/Products/Debug/CoreTests.xctest` → 종료 0, `Executed 12 tests, with 0 failures (0 unexpected)`. 리뷰 수정 전 동일 XCTest 종료 1, `Executed 15 tests, with 9 failures (4 unexpected)`. 리뷰 수정 후 동일 XCTest 종료 0, `Executed 15 tests, with 0 failures (0 unexpected)`. 재현 케이스는 `testClientListAllowsMissingInfoAndDefaultsUnknownConnectionState` · `testNewWindowRejectsMissingTargetsButAllowsNullableLaterBlocks` · `testNoServerClassificationRequiresExitFourAndWholeStderr` · `testCLICandidatesKeepInstallerOrderAndDeduplicateDiscoveredBundles`. LaunchServices는 Core 내 `import CoreServices` 와 `LSCopyApplicationURLsForBundleIdentifier` 로 컴파일 확인(`app/Sources/Core/RexControl.swift:1` · `:22`, 패키지 대상은 `app/Package.swift:13`). P1′ 재현은 `testLocalClientFiltersOtherConnectionsAndUsesLastAttachedSession`. 드라이버 재실행: swift test CoreTests 572 + AppTests 239 pass (P1′ 이전 트리) | |
 | 3 | Rex 핸들에 CLI와 세션·블록을 고정한다. 블록 `process.child.pid` 에서 tty를 확인하고 기존 ps/stty 검사, 터미널 열 수, 블록 화면 읽기와 쓰기를 `ClaudeSessionIO` 에 연결한다. D10에 따라 화면의 마지막 물리 행을 복원하고, 끝을 확인할 수 없으면 제출을 보류한다. | claude 전달 | — | `app/Sources/Core/ClaudeInjector.swift` · 신규 `app/Sources/Core/RexClaudeIO.swift` · `app/Tests/CoreTests/RexClaudeIOTests.swift` | 1의 RPC·ID 계약 · D10·D13 | todo | | |
 | 2 | D6∼D9·D12의 세션 선택·기동·탭 생성·활성화를 독립 실행 함수에 구현한다. 전경 Remote Control 거부 시 탭 생성 전에 실패하고, 배경은 클라이언트 액션과 활성화 없이 생성하는 호출 순서를 단위 테스트로 고정한다. 공유 raw 게이트를 통과한 뒤 ID 쌍으로 명령과 CR을 쓴다. | 탭 실행 | — | `app/Sources/Core/CmuxControl.swift` · 신규 `app/Sources/Core/RexLaunch.swift` · `app/Tests/CoreTests/CmuxTests.swift` · 신규 `app/Tests/CoreTests/RexLaunchTests.swift` | 1의 RPC·ID 계약 · 3의 핸들 생성자 · D6∼D9·D12 | todo | | |
 | 4 | `Terminal.rex` 저장 식별자, 실행·`claudeInputBlocker` 분기와 모든 App의 exhaustive switch를 같은 승격에서 연결한다. 설정 자동 감지와 복원, General 팝업·Terminal Test·연결 상태, 공유 문제 영역과 프리뷰를 연결한다. 설치·GUI·서버·권한 상태를 확정 정책에 맞춰 구분하고, 조회가 앱이나 서버를 의도치 않게 시작하지 않게 한다. 기존 감지 순서 뒤에 Rex를 추가하는 초안이다. | 설정 및 상태 | — | `app/Sources/Core/{Terminal,TerminalRunner}.swift` · `app/Tests/CoreTests/CoreTests.swift` (`TerminalIdentifierTests`) · `app/Sources/App/{Settings,PermissionChecker,SetupWindowController,SetupWindowGeneralPane,SetupWindowSharedPanel,SetupWindowPreviewView,SetupWindowPresentation,Localization}.swift` · `app/Tests/AppTests/{SetupWindowTestSupport,SetupWindowPresentationTests,SetupWindowGeneralPaneTests,SetupWindowSharedPanelTests}.swift` · 신규 `app/Tests/AppTests/RexDetectionTests.swift` | 1의 감지·연결 계약, 2의 실행 함수와 오류, 5의 앱 문구 키 | dropped | 4′·4a로 나눔 | |
@@ -88,8 +88,8 @@ PR·이슈 목록의 배치는 각 행의 명령, 입력과 결과를 대응시�
 | 4a | LaunchServices 설치 감지와 D14 상태, General 선택·복원·Terminal Test, 공유 문제 영역·Connection Details·General/GitHub 프리뷰를 연결한다. 상태·안내·실행 실패 문구의 사용처와 5개 카탈로그를 함께 반영해 `LocalizationCatalogTests` 의 양방향 키 대응을 지킨다. | 설정 및 상태 | — | `app/Sources/App/{Settings,PermissionChecker,SetupWindowController,SetupWindowGeneralPane,SetupWindowGitHubPane,SetupWindowSharedPanel,SetupWindowPreviewView,SetupWindowPresentation,Localization}.swift` · `app/Sources/App/Resources/{en,ko,ja,zh-Hans,zh-Hant}.lproj/Localizable.strings` · `app/Tests/AppTests/{SetupWindowTestSupport,SetupWindowPresentationTests,SetupWindowGeneralPaneTests,SetupWindowSharedPanelTests}.swift` · 신규 `app/Tests/AppTests/RexDetectionTests.swift` | 4′의 통합 디스패치 · 1의 조회 계약 · D11·D14 | todo |  | |
 | 5 | 앱의 5개 `Localizable.strings` 에 상태·안내·실행 실패 문구를 연결한다. AppleScript 채택 시 `NSAppleEventsUsageDescription` 본문과 5개 `InfoPlist.strings` 및 현재 권한 요청 흐름을 대조한다. | 앱 현지화 | — | `app/Sources/App/Resources/{en,ko,ja,zh-Hans,zh-Hant}.lproj/{Localizable,InfoPlist}.strings` · 필요 시 `app/Info.plist` · 신규 `app/Tests/AppTests/RexLocalizationTests.swift` | 세션·기동 정책 및 앱 문구 키 확정 | dropped | 4a에 합침 — 카탈로그 게이트 | |
 | 6 | PR·이슈 batch fan-out에서 행별 탭·admission·입력·결과 대응을 고정한다. 기본 후보는 기존 `runBatch == nil` 경로이며, 드라이버가 배치 전용 세션 고정을 선택할 때만 호스트 경로와 GitHub 프리뷰 해석을 바꾼다. | 배치 | — | `app/Tests/AppTests/HostProtocolTests.swift` · 필요 시 `app/Sources/App/{HostServer,SetupWindowGitHubPane}.swift` | 4a의 설정 동작 · 4′의 디스패치 · 3의 전달 핸들 · 배치 결정 | todo | | |
-| 8 | 확장 설명 `extDescription` 의 지원 목록에 Rex를 추가하고 검토된 5개 카탈로그의 라이브 핀을 갱신한다. | 확장 현지화 | — | `extension/_locales/{en,ko,ja,zh_CN,zh_TW}/messages.json` · `tools/check-locales.js` 의 라이브 핀 | — | todo | | |
-| 7 | Rex만 설치된 경우에도 설치 사전 점검을 통과시키고 전체 설치 후보 안내를 맞춘다. 앱을 띄우지 않고 D11의 탐색 계약과 맞춘다. | 설치 사전 점검 | — | `install.sh` | B의 8 · D11 | todo | | |
+| 8 | 확장 설명 `extDescription` 의 지원 목록에 Rex를 추가하고 검토된 5개 카탈로그의 라이브 핀을 갱신한다. | 확장 현지화 | — | `extension/_locales/{en,ko,ja,zh_CN,zh_TW}/messages.json` · `tools/check-locales.js` 의 라이브 핀 | — | cleared | 드라이버 재실행: node --test 427 pass · node tools/check-locales.js exit 0 · swift test CoreTests 560 + AppTests 239 pass | c1ca5f4 |
+| 7 | Rex만 설치된 경우에도 설치 사전 점검을 통과시키고 전체 설치 후보 안내를 맞춘다. 앱을 띄우지 않고 D11의 탐색 계약과 맞춘다. | 설치 사전 점검 | — | `install.sh` | B의 8 · D11 | claimed | 갈래 B: bash -n exit 0 · 감지 시험 11/11 PASS (드라이버 재실행 동일) | |
 | 10 | 실측으로 선택한 Rex 경계와 기각 근거를 남긴다. 공통 탭 활성화 규칙의 Rex 적용은 기존 주제에 연결한다. | 설계 기록 | — | `CLAUDE.md` · `docs/context/{index,tab-activation}.md` · 신규 `docs/context/rex-integration.md` | B의 7 · D5∼D14 · A의 2·4a 동작 | todo | | |
 | 9 | 지원 표·설치·After running·Known limits·문제 해결의 Rex 안내를 4개 언어에 일치시킨다. 다중 창에서는 마지막으로 붙은 세션을 택하는 한계와 전경 전용 Remote Control 요구를 설명한다. | 사용자 문서 | — | `README.md` · `README.ko.md` · `README.ja.md` · `README.zh-Hant.md` | B의 10 · D5∼D14 · A의 2·4a 동작 | todo | | |
 | 11 | Rex 단독 설치, 상태 전환, 다중 창의 마지막 세션, cold/server-only, 전경·배경, 바이트 경계, 큰 스크롤백과 교체된 claude, 배치 결과를 실기기 체크에 추가한다. Slack 절에서 단축키가 Rex 세션을 정확히 하나 여는지 확인한다. | 실기기 체크리스트 | — | `docs/new-terminal-checklist.md` | B의 9 · D5∼D14 · A의 2·4a 동작 | todo | | |
@@ -116,6 +116,8 @@ PR·이슈 목록의 배치는 각 행의 명령, 입력과 결과를 대응시�
 | D12 | 드라이버 | `rex new`·`rex window new` 는 CLI 프로세스의 cwd로 셸을 띄운다 | 탭은 `rex api call session.new_window -` (JSON stdin, 옵션 명시)로만 만든다. 요청마다 새 `idempotency_key` | 드라이버 실측(2026-12-08): `rex new` 의 셸은 호출자 cwd에서, cwd 없는 session.new_window의 셸은 홈에서 시작했다 | idempotency 유효 시간은 문서상 "a short time" — 재시도는 즉시 한 번만 |
 | D13 | 드라이버 | claude 입력 전달 절차가 Rex에서 성립하는가 | 기존 절차 그대로 쓴다 | 드라이버 실측(2026-12-08, Claude Code가 alternate screen으로 실행): write로 넣은 마커가 화면에 나타나고 Ctrl+U로 지워진다. `!` 는 Ctrl+U 뒤 남고 Backspace로 풀린다(한 write에 같이 보내도 동작). 새 셸은 약 1.1초 뒤 raw, `claude\r` 뒤 243ms에 전경 claude·raw | 없음 |
 | D14 | 드라이버 | 설정 창이 Rex 상태를 어떻게 보이는가 | 상태 넷: notInstalled(앱 없음) · notRunning(로컬 Mac 앱 클라이언트 없음) · remoteControlOff(클라이언트 액션 거부) · reachable. remoteControlOff는 "전경 탭에 필요"로 안내하고 배경 실행은 막지 않는다. 조회는 앱·서버를 띄우지 않는다(D11) | 드라이버 판단 · cmux 상태 구분 선례(`docs/context/cmux-integration.md`) | 없음 |
+| D15 | 드라이버 | CLI의 `--autostart`(기본 true)는 서버가 없으면 앱 없이 서버를 띄운다 — 아무도 보지 않는 세션이 생길 수 있다 | 앱이 부르는 모든 rex 호출에 `--autostart=false` 를 붙인다. 서버 기동은 Rex.app의 몫이다(D8) | 드라이버 판단 · `--autostart=false` 문법 실측(2026-12-08, 서버 가동 중 exit 0) | 서버가 없을 때의 오류 문구는 측정 전 — 분류는 닫힌 쪽(일반 실패)으로 |
+| D16 | 드라이버 | 서버가 없을 때 --autostart=false 호출의 실패 형태 | exit 4 · stderr "Error: no Rex server is running at <경로>, and autostart is disabled" 를 서버 없음으로 분류한다 | 드라이버 실측(2026-12-08): 존재하지 않는 소켓 경로로 whoami → exit 4, 오류는 stderr | 실제 Rex 서버를 끈 상태의 문구는 소켓 경로만 다를 것으로 보지만 미측정 |
 
 ## 전수 소탕 표
 
@@ -123,6 +125,20 @@ PR·이슈 목록의 배치는 각 행의 명령, 입력과 결과를 대응시�
 |:--|:--|:--|
 | 저장값·터미널 디스패치·전달 거부 | 변경 4′ | `app/Sources/Core/Terminal.swift:17` · `app/Sources/Core/TerminalRunner.swift:105` · `app/Sources/Core/TerminalRunner.swift:332` |
 | cli/stdin·AppleScript | 변경 1·2, 기존 실행 헬퍼 재사용 | `app/Sources/Core/TerminalRunner.swift:191` · `app/Sources/Core/AppleScriptSupport.swift:6` |
+| Rex API argv | 확인 — 고정 메서드·옵션 | `app/Sources/Core/RexControl.swift:78` |
+| Rex 블록 argv | 확인 — 고정 메서드·옵션과 ASCII 검증을 통과한 세션·블록 ID | `app/Sources/Core/RexControl.swift:82` |
+| Rex 사용자 텍스트 및 환경변수 | 확인 — 두 호출 분기의 인자는 단일 JSON stdin 경로로 전달되고 환경변수 인수는 전달하지 않는다 | `app/Sources/Core/RexControl.swift:116` · `:141` · `app/Sources/Core/TerminalRunner.swift:191` |
+| Rex CLI 탐색 | 확인 — 시스템·홈 앱 경로 → 중복을 뺀 LaunchServices 경로 → Current 서버 사본 | `app/Sources/Core/RexControl.swift:6` · `:22` |
+| Rex `client.list` 응답·Client·Info·Principal | 스키마 대조 | 필수 `client_id`·`principal` 을 읽고 `connected_at` 은 사용하지 않는다. `info`·`kind`·`platform` 누락·null은 앱 증거 없음, `connection_state` 누락·unknown은 연결, `lost` 는 제외, `session_ids` 누락·null은 빈 목록. `app/Sources/Core/RexControl.swift:194` |
+| Rex `session.new_window` 응답 | 스키마 대조 | 필수 nullable `window_id`·`block_ids` 를 읽고 `revision` 은 사용하지 않는다. 창·목록·첫 블록이 null이거나 첫 블록이 없으면 대상을 정할 수 없어 실패. 두 번째 이후 nullable 원소는 대상 선택에 영향 없음. `app/Sources/Core/RexControl.swift:245` |
+| Rex `process` 응답·Child | 스키마 대조 | 필수 nullable `last_exit` 와 nullable·생략 가능 `foreground`·`ancestors` 는 사용하지 않는다. `child` 누락·null은 PID 없음, 유효하지 않은 PID는 실패. `app/Sources/Core/RexControl.swift:261` |
+| Rex `write` 응답 | 스키마 대조 | 필수 `bytes_written` 누락·null·음수 또는 UTF-8 길이 불일치는 실패. `app/Sources/Core/RexControl.swift:273` |
+| Rex `input_mode` 응답 | 스키마 대조 | 필수 `canonical` 누락·null은 모드 확인 실패. 필수 `echo`·`signals` 는 사용하지 않는다. `app/Sources/Core/RexControl.swift:284` |
+| Rex `size` 응답 | 스키마 대조 | 필수 `columns`·`rows` 누락·null·비양수는 실패. 필수 `cell_width_px`·`cell_height_px`·nullable `owner`·`desired` 는 사용하지 않는다. `app/Sources/Core/RexControl.swift:289` |
+| Rex `format` 응답 | 스키마 대조 | 필수 `content` 누락·null은 실패. `id`·`total`·`eof` 누락·null은 메타데이터 없음으로 읽는다. `id` 가 있는데 `total` 을 모르면 끝 위치를 확인할 수 없어 실패. `app/Sources/Core/RexControl.swift:301` |
+| Rex `blob_read` 응답 | 스키마 대조 | 필수 `id`·`data`·`total`·`eof` 누락·null은 실패. `eof:false` 는 아직 끝을 읽지 못한 응답으로 전달한다. `app/Sources/Core/RexControl.swift:319` |
+| Rex `client.perform` 응답 | 스키마 대조 | JSON 객체 파서. 필수 `performed_by` 누락·null·잘못된 ID는 실패. `result` 생략은 결과 없는 승인으로 처리하고, 제공된 값은 측정된 객체 형태를 요구한다. `app/Sources/Core/RexControl.swift:347` |
+| Rex 서버 없음 stderr | 확인 — D16의 exit 4와 전체 메시지 일치만 typed 실패 | `app/Sources/Core/RexControl.swift:88` |
 | 핸들·tty·sendKeys·screenText·해제 | 변경 3, Warp helper 수명 경로는 기존대로 | `app/Sources/Core/ClaudeInjector.swift:11` · `app/Sources/Core/ClaudeInjector.swift:1102` |
 | ClaudeInputPlan·Request 단건·Native Messaging | 기존 경로 재사용 | 단일 평문은 claude 시작 인자로 렌더링되며 렌더된 셸 명령은 Rex CLI stdin으로 간다. |
 | Request 검증·HostServer·CmuxGroupedExecution | 6에서 비-cmux 분기 검증 | `app/Sources/Core/Request.swift:314` · `app/Sources/App/HostServer.swift:233` |
@@ -143,7 +159,17 @@ PR·이슈 목록의 배치는 각 행의 명령, 입력과 결과를 대응시�
 - 실측: Remote Control 켠 뒤 드라이버 실측 — D6·D7·D9·D10·D13 근거 칸
 - 판정: 이 계획으로 시작하는 데 합의한다: yes
 
+### R1
+
+#### 리뷰 1 — 증분 · c1ca5f4 (항목 8) · 승격 07:53 · 드라이버 직접 · 왕복 0
+
+- 차단: 없음
+- 수정: 항목 8 — extDescription 5개 로케일과 카탈로그 해시 핀 (배정 07:45 · 완료 07:46)
+- 실측: node --test 427 pass · check-locales exit 0 · swift test CoreTests 560 + AppTests 239 pass
+- 판정: 항목 8 범위 확인 — 우회할 새 표면 없음 → 항목 8 cleared
+
 ## 열린 질문
 
 - 배치(6) — 드라이버 실측 필요. 기존 비-cmux 행별 탭은 추가 설정·권한이나 전용 배치 구현이 거의 없으나 N=25에서 생성·쓰기의 누적 지연과 실행 중 세션 선택 변화가 있는지 확인한다. 배치 시작 때 한 로컬 세션에 고정하면 행의 목적지는 일관되지만 HostServer 계약과 세션 소멸 시 부분 실패 처리, 프리뷰 검증이 추가된다. 권한과 설정 비용은 선택한 세션 조회 방식에서 상속된다. 어느 경우든 행별 입력·결과 및 부분 실패를 유지한다.
 - 쓰기 일부 수락과 응답 유실(1∼3) — 드라이버 실측 필요. `bytes_written` 의 부분 수락·타임아웃 결과와 서버 재시작 뒤 ID 수명을 확인한다. 탭 생성 재시도 정책은 D12를 따른다.
+- 조건에 맞는 로컬 Mac 앱 클라이언트가 동시에 둘 이상일 때의 대상 선택 — 드라이버 실측 필요. 현재 파서는 모호한 타겟을 고르는 대신 일반 실행 흐름으로 넘길 수 있는 typed 실패를 반환한다. 여러 세션이 붙은 단일 클라이언트에는 D6을 적용한다.
