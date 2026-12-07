@@ -6,7 +6,7 @@ public typealias CmuxPlacementRPC = (
 
 public typealias CmuxPlacementShellGate = (
     _ surfaceID: String, _ payloadByteCount: Int
-) -> CmuxCommandGate
+) -> ShellCommandSendGate
 
 public enum CmuxPlacementExecutionPath: Equatable {
     case layoutCreate

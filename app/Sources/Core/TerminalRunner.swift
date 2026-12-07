@@ -10,6 +10,10 @@ public enum TerminalError: Error, CustomStringConvertible {
     case cmuxSocketDenied
     case cmuxRPCFailed(String)
     case cmuxNotReachable(String)
+    case rexNotFound
+    case rexRemoteControlOff
+    case rexNotReachable(String)
+    case rexRPCFailed(String)
     case timeout(String)
     /// The app is leaving, so no new delivery may be started. Transient by nature — which is why it
     /// is not a `ClaudeInputBlocker`: those name a state the user has to go and fix.
@@ -35,6 +39,12 @@ public enum TerminalError: Error, CustomStringConvertible {
         case .cmuxSocketDenied: return "cmux socket access denied."
         case .cmuxRPCFailed(let message): return "cmux RPC error: \(message)"
         case .cmuxNotReachable(let message): return "cmux not reachable: \(message)"
+        case .rexNotFound: return "Rex not found. Install Rex and check that its CLI is available."
+        case .rexRemoteControlOff:
+            return "Rex Remote Control is required for foreground tabs. Turn it on in Rex Settings → General"
+                + " → Remote Control, or choose \"Keep current screen\" under \"After running\"."
+        case .rexNotReachable(let message): return "Rex not reachable: \(message)"
+        case .rexRPCFailed(let message): return "Rex RPC error: \(message)"
         case .timeout(let what): return "Timed out: \(what)"
         case .goingAway:
             return "Terminal Checkout is quitting or restarting — press the button again in a moment."
@@ -488,8 +498,8 @@ private func launchCmuxAndWait(cliPath: String, channel: CmuxChannel) throws {
 /// with shell integration reaches its prompt well inside this on the measured machine (the tty
 /// itself appears at ~1.4s); payloads within the canonical limit bypass this wait, while the
 /// deadline remains for shells that never enter raw mode before an oversized send.
-private let cmuxShellReadingWaitTimeout: TimeInterval = 10
-private let cmuxShellReadingPollInterval: TimeInterval = 0.1
+let shellReadingWaitTimeout: TimeInterval = 10
+private let shellReadingPollInterval: TimeInterval = 0.1
 
 /// Do not prepend `/dev/` here: `cmuxTTYName` already does, and doubling the path makes `stty`
 /// fail, which the gate reads as "not raw" and makes every oversized command wait to its deadline.
@@ -505,12 +515,29 @@ func cmuxRawModeProbeArguments(ttyPath: String) -> [String] {
 /// canonical-mode line buffer that silently discards the excess and CR while every layer reports
 /// success, leaving the command truncated and unsubmitted with the kernel's echo ahead of the
 /// prompt.
+func awaitShellReading(
+    payloadByteCount: Int,
+    now: () -> TimeInterval = { Date().timeIntervalSinceReferenceDate },
+    sleep: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:),
+    rawModeObserved: () -> Bool?
+) -> ShellCommandSendGate {
+    let deadline = now() + shellReadingWaitTimeout
+    while true {
+        let gate = shellCommandSendGate(
+            rawModeObserved: rawModeObserved(),
+            deadlineExpired: now() >= deadline,
+            payloadByteCount: payloadByteCount
+        )
+        if gate != .waitLonger { return gate }
+        sleep(shellReadingPollInterval)
+    }
+}
+
 func cmuxAwaitShellReading(
     cliPath: String, socketPath: String?, surfaceID: String, payloadByteCount: Int
-) -> CmuxCommandGate {
-    let deadline = Date().addingTimeInterval(cmuxShellReadingWaitTimeout)
+) -> ShellCommandSendGate {
     var ttyPath: String?
-    while true {
+    return awaitShellReading(payloadByteCount: payloadByteCount) {
         if ttyPath == nil {
             let response = try? cmuxRPC(
                 cli: cliPath, method: cmuxDebugTerminalsMethod, params: [:], timeout: 5,
@@ -520,22 +547,12 @@ func cmuxAwaitShellReading(
                 ttyPath = cmuxTTYName(debugTerminalsJSON: data, surfaceID: surfaceID)
             }
         }
-        var rawMode: Bool?
-        if let ttyPath,
-           let stty = try? runProcess(
-               "/bin/stty", cmuxRawModeProbeArguments(ttyPath: ttyPath), timeout: 5
-           ) {
-            // A failed stty stays nil — "cannot tell", which the gate treats as not raw, the same
-            // rule as the claude session gate.
-            rawMode = ttyIsRawMode(sttyOutput: stty.stdout + stty.stderr)
-        }
-        let gate = cmuxCommandSendGate(
-            rawModeObserved: rawMode,
-            deadlineExpired: Date() >= deadline,
-            payloadByteCount: payloadByteCount
-        )
-        if gate != .waitLonger { return gate }
-        Thread.sleep(forTimeInterval: cmuxShellReadingPollInterval)
+        guard let ttyPath,
+              let stty = try? runProcess(
+                  "/bin/stty", cmuxRawModeProbeArguments(ttyPath: ttyPath), timeout: 5
+              ) else { return nil }
+        // A failed stty stays nil, as in the claude session gate.
+        return ttyIsRawMode(sttyOutput: stty.stdout + stty.stderr)
     }
 }
 
@@ -681,7 +698,7 @@ public func runInCmux(
     case .refuseTooLong:
         throw TerminalError.cmuxRPCFailed(
             "\(cmuxSurfaceSendTextMethod): the pane's shell did not start reading within "
-                + "\(Int(cmuxShellReadingWaitTimeout))s, and \(payload.utf8.count) bytes exceed "
+                + "\(Int(shellReadingWaitTimeout))s, and \(payload.utf8.count) bytes exceed "
                 + "the canonical line buffer (\(darwinCanonicalLineLimit) bytes) — the tail would "
                 + "be silently dropped, so nothing was sent"
         )
