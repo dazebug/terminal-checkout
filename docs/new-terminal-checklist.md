@@ -237,7 +237,7 @@ Start with the new terminal selected in the General pane, clear any relevant pro
 **Rex**
 
 - [ ] On a Mac or test account with Rex as the only supported terminal, run install preflight → Rex is listed among the detected terminals and the installation proceeds.
-- [ ] Check General Connection Details in four conditions → Rex absent, Rex installed with no connected local Mac app client, local app connected with Remote Control off, and local app connected with Remote Control on. Include the server-only case and confirm that it still shows the local app as unavailable.
+- [ ] Check General Connection Details in four conditions → **Rex not installed** when absent, **Rex unavailable** with no connected local Mac app client (including when only the server is running), **Remote Control required for foreground tabs** when the local app refuses Remote Control, and **Reachable** when it accepts Remote Control.
 - [ ] With Remote Control off, request a foreground tab → the request fails with guidance to enable Remote Control in Rex settings, and the session's tab list is unchanged.
 - [ ] Leave Remote Control off and request a background tab → the command runs in a new tab, the selected tab stays selected, and the frontmost app keeps keyboard focus.
 - [ ] With Rex quit, request a background tab → the request is rejected without starting Rex. Then request a foreground tab with Remote Control enabled → Terminal Checkout starts Rex and shows the new tab. Record the time from the request to the tab becoming visible and note any first-window behavior.
