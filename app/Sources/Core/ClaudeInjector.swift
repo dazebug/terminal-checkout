@@ -305,8 +305,8 @@ public struct ClaudeSessionIO {
 
     /// Can the screen still be confirmed? Derived, so the answer and its reason cannot disagree.
     public func canConfirmScreen() -> Bool { screenConfirmation() == nil }
-    /// True for terminals where `screenText` cannot be asserted to be our session's screen.
-    /// iTerm2 and WezTerm read exactly that pane by pane or session id, so they are false. Warp only ever reads "the focused pane" through Accessibility, so it is true — and then every input runs the pane proof first.
+    /// True where `screenText` cannot be asserted to be our session's screen — Warp only; which terminals and why is on `TerminalSessionHandle.screenNeedsPaneProof`.
+    /// It does not select the marker experiment, which every input runs on every terminal: it skips the input-box look after CR (`inputBoxAfterSubmit`).
     public var screenNeedsPaneProof: Bool
     /// The wait — removed in tests so the loops run immediately.
     public var wait: (TimeInterval) -> Void

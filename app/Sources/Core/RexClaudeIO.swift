@@ -78,8 +78,9 @@ struct RexClaudeIO {
 
     private func readScreenBlob(id: Int, total: Int, rows: Int) throws -> String {
         let offset = max(0, total - 64 * 1024)
-        // A byte offset can bisect a character. Rex replaces the cut bytes with U+FFFD,
-        // so the returned string's byte count cannot be used to advance the source offset.
+        // One page and never a second: a byte offset can bisect a character, Rex replaces the cut
+        // bytes with U+FFFD, and the returned string's byte count then cannot say where the next
+        // page starts. 983_040 is 960 KiB, above which a reply can fail with too_large.
         let page = try rexBlobRead(from: rpc.call(
             .blobRead, sessionID: sessionID, blockID: blockID,
             parameters: ["id": id, "offset": offset, "max_bytes": 983_040]
@@ -124,8 +125,9 @@ private func rexTTYPath(from output: String) -> String? {
     return "/dev/" + name
 }
 
-/// Each delivery reads one block synchronously. Keeping its last error here avoids shared
-/// state between deliveries and leaves the existing cmux suppression policy independent.
+/// Logs a failing screen read once, until its reason changes or a read succeeds: the reflection
+/// check reads the screen repeatedly, and the same failure would otherwise be logged every time.
+/// One instance per delivery, so deliveries share no state.
 final class RexScreenReadLog {
     private var lastFailure: String?
 

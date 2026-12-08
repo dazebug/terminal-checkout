@@ -105,8 +105,9 @@ func classifyRexFailure(status: Int32, stderr: String) -> RexControlError {
     if status == 4, line.range(of: noServerPattern, options: .regularExpression) != nil {
         return .serverNotRunning
     }
-    // Measured in docs/context/rex-integration.md. A failed dial exits 4 with a different message
-    // and has sent nothing.
+    // The CLI could not read the control stream, so the answer is lost (measured:
+    // docs/context/rex-integration.md). A failed dial is not this case: it exits 4 with another
+    // message and has sent nothing.
     let lostReplyPattern = #"\AError: reading API control: [^\r\n]+\z"#
     if status == 1, line.range(of: lostReplyPattern, options: .regularExpression) != nil {
         return .replyLost(line)
@@ -114,6 +115,8 @@ func classifyRexFailure(status: Int32, stderr: String) -> RexControlError {
     return .commandFailed(status, stderr)
 }
 
+// The variables that pick a server or a target, which would send a call somewhere other than this
+// Mac's Rex. Not every REX_ variable: REX_RUNTIME_DIR and the like locate that Rex and must stay.
 private let rexTargetEnvironmentKeys: Set<String> = [
     "REX_SERVER", "REX_SESSION", "REX_BLOCK", "REX_CLIENT",
 ]
@@ -208,6 +211,8 @@ private func decodeRexResponse<T: Decodable>(_ type: T.Type, from json: String, 
 public struct RexLocalMacClient: Equatable {
     public let id: String
     public let sessionIDs: [String]
+    /// The session attached last. Rex lists a client's sessions in attachment order (measured:
+    /// docs/context/rex-integration.md), so this may not be the window the user looked at last.
     public var selectedSessionID: String? { sessionIDs.last }
 }
 
@@ -243,7 +248,7 @@ public func rexLocalMacClient(from json: String) throws -> RexLocalMacClient? {
 
     let clients = try decodeRexResponse(Response.self, from: json, method: RexAPIMethod.clientList.rawValue)
     let localClients = clients.clients.filter {
-        // The API treats missing and unrecognized connection states as connected.
+        // `rex api describe client.list`: treat a missing or unknown connection state as connected.
         $0.info?.kind == "app" && $0.info?.platform == "macos" && $0.principal.kind == "peer"
             && $0.connection_state != "lost"
     }

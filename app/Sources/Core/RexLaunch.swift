@@ -27,6 +27,7 @@ func runInRex(
         rpc: rpc, activation: activation, openApp: openApp, now: now, sleep: sleep
     )
     if activation == .foreground {
+        // Asked before anything is created: a refusal found afterwards would leave a tab behind.
         do {
             _ = try rexClientPerformance(from: rpc.call(.clientPerform, parameters: [
                 "client_id": client.id, "action": "client.update.status",
@@ -111,6 +112,7 @@ private func rexLaunchClient(
         throw TerminalError.rexNotReachable("Could not open Rex: \(errorMessage(error))")
     }
 
+    // The bound is a guess: Rex's cold start has not been timed (docs/context/rex-integration.md).
     let deadline = now() + 20
     while true {
         let remaining = deadline - now()

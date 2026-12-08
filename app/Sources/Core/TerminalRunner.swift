@@ -496,8 +496,8 @@ private func launchCmuxAndWait(cliPath: String, channel: CmuxChannel) throws {
 }
 
 /// How long an oversized command waits for the pane's shell to start reading (raw mode). A zsh
-/// with shell integration reaches its prompt well inside this on the measured machine (the tty
-/// itself appears at ~1.4s); payloads within the canonical limit bypass this wait, while the
+/// with shell integration reaches its prompt well inside this on the measured machine (in cmux, the
+/// tty itself appears at ~1.4s); payloads within the canonical limit bypass this wait, while the
 /// deadline remains for shells that never enter raw mode before an oversized send.
 let shellReadingWaitTimeout: TimeInterval = 10
 private let shellReadingPollInterval: TimeInterval = 0.1
