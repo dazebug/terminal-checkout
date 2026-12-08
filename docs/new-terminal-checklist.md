@@ -6,7 +6,7 @@ Per-terminal pitfalls already confirmed (WezTerm's window selection and GUI-app 
 
 ## 1. Code touch points
 
-Terminal identifiers are defined by Core's `enum Terminal` (`Terminal.swift`), and the app stores the rawValue under the `terminal` key in `UserDefaults` (`iterm`, `wezterm`, `warp`, `cmux`, `cmux-nightly`). The extension doesn't know this value and gets no way to learn it — behaviorally there is nothing to touch on the extension side.
+Terminal identifiers are defined by Core's `enum Terminal` (`Terminal.swift`), and the app stores the rawValue under the `terminal` key in `UserDefaults` (`iterm`, `wezterm`, `warp`, `cmux`, `cmux-nightly`, `rex`). The extension doesn't know this value and gets no way to learn it — behaviorally there is nothing to touch on the extension side.
 
 Adding a case makes every default-less switch (the execution dispatch and the setup window's terminal restore) surface as compile errors. The compiler does not catch visibility conditions or guidance written as `==` comparisons, nor the terminal selector, status blocks, previews, or documentation, so check the touch points below as well.
 
