@@ -29,18 +29,24 @@ final class RexControlTests: XCTestCase {
         XCTAssertNil(findRexCLI(applicationURLs: apps, homeDirectory: home, isExecutable: { _ in false }))
     }
 
-    func testRPCEnvironmentDropsRexContextButKeepsOtherVariables() {
+    func testRPCEnvironmentDropsOnlyRexTargetVariables() {
         let environment = [
             "REX_SERVER": "unix:///tmp/absent.sock",
             "REX_BLOCK": "block:01a25296-1261-7bac-ba1d-71770de5396b",
             "REX_SESSION": "session:x",
             "REX_CLIENT": "studio",
+            "REX_RUNTIME_DIR": "/tmp/r",
+            "REX_HOME": "/tmp/h",
+            "REX_CONFIG": "/tmp/c.lua",
+            "REX_BIN_DIR": "/x",
             "PATH": "/usr/bin:/bin",
-            "HOME": "/Users/test",
         ]
         XCTAssertEqual(rexRPCEnvironment(environment), [
+            "REX_RUNTIME_DIR": "/tmp/r",
+            "REX_HOME": "/tmp/h",
+            "REX_CONFIG": "/tmp/c.lua",
+            "REX_BIN_DIR": "/x",
             "PATH": "/usr/bin:/bin",
-            "HOME": "/Users/test",
         ])
     }
 

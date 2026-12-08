@@ -105,8 +105,12 @@ func classifyRexFailure(status: Int32, stderr: String) -> RexControlError {
     return .commandFailed(status, stderr)
 }
 
+private let rexTargetEnvironmentKeys: Set<String> = [
+    "REX_SERVER", "REX_SESSION", "REX_BLOCK", "REX_CLIENT",
+]
+
 func rexRPCEnvironment(_ environment: [String: String]) -> [String: String] {
-    environment.filter { !$0.key.hasPrefix("REX_") }
+    environment.filter { !rexTargetEnvironmentKeys.contains($0.key) }
 }
 
 public struct RexRPC {
