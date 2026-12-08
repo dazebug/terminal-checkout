@@ -105,6 +105,10 @@ func classifyRexFailure(status: Int32, stderr: String) -> RexControlError {
     return .commandFailed(status, stderr)
 }
 
+func rexRPCEnvironment(_ environment: [String: String]) -> [String: String] {
+    environment.filter { !$0.key.hasPrefix("REX_") }
+}
+
 public struct RexRPC {
     typealias Runner = (String, [String], String, TimeInterval) throws -> (Int32, String, String)
 
@@ -113,7 +117,10 @@ public struct RexRPC {
 
     public init(cliPath: String) {
         self.init(cliPath: cliPath) { path, arguments, input, timeout in
-            try runProcess(path, arguments, input: input, timeout: timeout)
+            try runProcess(
+                path, arguments, input: input,
+                env: rexRPCEnvironment(ProcessInfo.processInfo.environment), timeout: timeout
+            )
         }
     }
 

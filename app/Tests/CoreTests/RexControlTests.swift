@@ -29,6 +29,21 @@ final class RexControlTests: XCTestCase {
         XCTAssertNil(findRexCLI(applicationURLs: apps, homeDirectory: home, isExecutable: { _ in false }))
     }
 
+    func testRPCEnvironmentDropsRexContextButKeepsOtherVariables() {
+        let environment = [
+            "REX_SERVER": "unix:///tmp/absent.sock",
+            "REX_BLOCK": "block:01a25296-1261-7bac-ba1d-71770de5396b",
+            "REX_SESSION": "session:x",
+            "REX_CLIENT": "studio",
+            "PATH": "/usr/bin:/bin",
+            "HOME": "/Users/test",
+        ]
+        XCTAssertEqual(rexRPCEnvironment(environment), [
+            "PATH": "/usr/bin:/bin",
+            "HOME": "/Users/test",
+        ])
+    }
+
     func testRPCArgumentsUseFixedMethodsAndDisableAutostart() throws {
         XCTAssertEqual(rexAPIArguments(.newWindow), ["--autostart=false", "api", "call", "session.new_window", "-"])
         // These are the block methods listed by Rex when the qualified write name is refused.
