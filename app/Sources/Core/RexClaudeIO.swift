@@ -67,6 +67,9 @@ struct RexClaudeIO {
             }
             text = format.content
         }
+        // Resizing can move a scrollback row into the slice taken with the old dimensions.
+        let sizeAfterRead = try rexTerminalSize(from: rpc.call(.size, sessionID: sessionID, blockID: blockID))
+        guard sizeAfterRead == size else { throw RexScreenReadError.sizeChanged }
         guard let screen = rexScreenTail(text, rows: size.rows) else {
             throw RexScreenReadError.incompleteFormat
         }
@@ -89,6 +92,7 @@ struct RexClaudeIO {
 }
 
 private enum RexScreenReadError: Error {
+    case sizeChanged
     case incompleteFormat
     case incompleteBlob
     case insufficientRows

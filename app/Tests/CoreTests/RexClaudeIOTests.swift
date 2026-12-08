@@ -80,6 +80,27 @@ final class RexClaudeIOTests: XCTestCase {
         XCTAssertEqual(RexScreenReadLog().read(io, maxBytes: 64), "\nprompt�")
     }
 
+    func testResizeDuringScreenReadDiscardsTheOldInputCopy() {
+        var methods: [String] = []
+        let io = io { method, _ in
+            methods.append(method)
+            switch method {
+            case RexBlockMethod.size.rawValue:
+                if methods.count == 1 { return #"{"rows":3,"columns":80}"# }
+                return #"{"rows":2,"columns":120}"#
+            case RexBlockMethod.format.rawValue:
+                return #"{"content":"scroll 1\nscroll 2\nold input copy\nvisible 1\nvisible 2"}"#
+            default:
+                XCTFail("Unexpected method \(method)")
+                return "{}"
+            }
+        }
+        XCTAssertNil(RexScreenReadLog().read(io, log: { _ in }))
+        XCTAssertEqual(methods, [
+            RexBlockMethod.size.rawValue, RexBlockMethod.format.rawValue, RexBlockMethod.size.rawValue,
+        ])
+    }
+
     func testBlobSuffixUsesOnePageAndDropsSplitCharacterBeforeVisibleRows() {
         var offsets: [Int] = []
         var limits: [Int] = []
