@@ -141,6 +141,21 @@ final class RexControlTests: XCTestCase {
         }
     }
 
+    func testLostReplyClassificationRequiresExitOneAndTheControlReadPrefix() {
+        // Measured with the bundled CLI 1.0.1 when the connection closed after Rex had created the tab.
+        let lost = "Error: reading API control: reading control message: failed to get reader: failed to read frame header: EOF"
+        XCTAssertEqual(classifyRexFailure(status: 1, stderr: lost), .replyLost(lost))
+        XCTAssertEqual(classifyRexFailure(status: 1, stderr: lost + "\n"), .replyLost(lost))
+        for (status, message): (Int32, String) in [
+            (4, lost), (1, String(lost.dropFirst(7))), (1, "prefix " + lost),
+            (1, lost + "\nother error"), (1, "Error: reading API control: "),
+            // A dial failure never sent the request, and exits 4.
+            (4, #"Error: connecting to Rex server unix:///tmp/rex.sock: connecting to API control: failed to WebSocket dial: failed to send handshake request: Get "http://rex/api/control": EOF"#),
+        ] {
+            XCTAssertEqual(classifyRexFailure(status: status, stderr: message), .commandFailed(status, message))
+        }
+    }
+
     func testClientListAllowsMissingInfoAndDefaultsUnknownConnectionState() throws {
         let unidentified = #"{"client_id":"client:01a25286-9cc5-7845-91e6-0b26108f03e0","principal":{"kind":"peer","transport":"unix","display":"uid 501","uid":501,"gid":20,"pid":97572},"connected_at":"2026-12-08T07:01:23.397542+09:00","connection_state":"connected"}"#
         let mac = #"{"client_id":"client:01a25286-9cd0-7a35-819c-788f5b7d3647","info":{"kind":"app","platform":"macos","name":"Rex","version":"1.0.0","label":"Mac Studio"},"principal":{"kind":"peer","transport":"unix","uid":501,"gid":20,"pid":97572},"connection_state":"connected","session_ids":["session:01a25296-1261-7591-9636-55cc437adb37"]}"#

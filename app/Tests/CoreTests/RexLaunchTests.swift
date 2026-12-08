@@ -148,7 +148,7 @@ final class RexLaunchTests: XCTestCase {
         XCTAssertGreaterThan(calls.time, 0)
     }
 
-    func testCreationRetriesOnlySubprocessFailureWithSameKeyAndOnlyOnce() throws {
+    func testCreationRetriesASubprocessFailureOnceWithTheSameKeyButNotARejection() throws {
         for shouldRetry in [true, false] {
             let calls = Calls()
             var failures = 0
@@ -156,7 +156,8 @@ final class RexLaunchTests: XCTestCase {
                 guard method == "session.new_window", failures < 2 else { return nil }
                 failures += 1
                 if shouldRetry { throw CocoaError(.fileReadUnknown) }
-                return (2, "", "Error: request refused")
+                // Measured for a session Rex does not have.
+                return (3, "", #"Error: stream response "control-1" failed: session session:123 not found (status=404 code=session_not_found)"#)
             }
             XCTAssertThrowsError(try launch(calls, activation: .background)) {
                 guard case TerminalError.rexRPCFailed = $0 else { return XCTFail("Wrong error: \($0)") }
@@ -166,6 +167,39 @@ final class RexLaunchTests: XCTestCase {
             let key = requests.first?.params["idempotency_key"] as? String
             XCTAssertNotNil(UUID(uuidString: key ?? ""))
             XCTAssertTrue(requests.allSatisfy { $0.params["idempotency_key"] as? String == key })
+        }
+    }
+
+    func testCreationRetriesALostReplyOnceWithTheSameKey() throws {
+        // Measured from the bundled CLI when the connection closed after Rex had created the tab.
+        let lost = "Error: reading API control: reading control message: failed to get reader: failed to read frame header: EOF"
+        for retryIsAnswered in [true, false] {
+            let calls = Calls()
+            var attempts = 0
+            calls.overrides = { method in
+                guard method == "session.new_window" else { return nil }
+                attempts += 1
+                return attempts == 1 || !retryIsAnswered ? (1, "", lost) : nil
+            }
+            if retryIsAnswered {
+                guard case .rex(_, let actualBlock, _) = try launch(calls, activation: .background) else {
+                    return XCTFail("Expected a Rex session handle")
+                }
+                XCTAssertEqual(actualBlock, block)
+            } else {
+                XCTAssertThrowsError(try launch(calls, activation: .background)) {
+                    guard case TerminalError.rexRPCFailed(let message) = $0 else { return XCTFail("Wrong error: \($0)") }
+                    XCTAssertTrue(message.contains(lost), message)
+                }
+            }
+            let requests = calls.entries.filter { $0.method == "session.new_window" }
+            XCTAssertEqual(requests.count, 2)
+            let key = requests.first?.params["idempotency_key"] as? String
+            XCTAssertNotNil(UUID(uuidString: key ?? ""))
+            XCTAssertTrue(requests.allSatisfy { $0.params["idempotency_key"] as? String == key })
+            XCTAssertEqual(
+                calls.methods.filter { $0 == RexBlockMethod.write.rawValue }.count, retryIsAnswered ? 1 : 0
+            )
         }
     }
 

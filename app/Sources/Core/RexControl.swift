@@ -54,6 +54,9 @@ public enum RexControlError: Error, Equatable {
     case remoteControlOff
     case blockNotFound
     case serverNotRunning
+    /// The control stream ended before an answer arrived, so whether Rex acted on the request is
+    /// unknown. Carries the CLI's line.
+    case replyLost(String)
     case commandFailed(Int32, String)
     case subprocessFailed(String)
     case writeByteCountMismatch(expected: Int, actual: Int)
@@ -101,6 +104,12 @@ func classifyRexFailure(status: Int32, stderr: String) -> RexControlError {
     let noServerPattern = #"\AError: no Rex server is running at [^\r\n]+, and autostart is disabled\z"#
     if status == 4, line.range(of: noServerPattern, options: .regularExpression) != nil {
         return .serverNotRunning
+    }
+    // Measured in docs/context/rex-integration.md. A failed dial exits 4 with a different message
+    // and has sent nothing.
+    let lostReplyPattern = #"\AError: reading API control: [^\r\n]+\z"#
+    if status == 1, line.range(of: lostReplyPattern, options: .regularExpression) != nil {
+        return .replyLost(line)
     }
     return .commandFailed(status, stderr)
 }

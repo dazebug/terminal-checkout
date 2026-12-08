@@ -26,6 +26,20 @@ The server may have both local and remote clients. A connected client with `info
 
 `client.tab.new` was tried as a way to target the window the user was viewing. With Finder in front it created a new session instead of adding a tab to the visible Rex session. Its reply only identified `performed_by`, leaving no tab or block ID for command delivery. The server call `session.new_window` addresses a known session and returns an addressable target. It also avoids inheriting the CLI's working directory: the `rex new` and `rex window new` command path uses the caller's directory, while the measured server call without a cwd started the shell at home.
 
+## Tab creation is retried once when its answer is lost
+
+**Type:** decision
+**Status:** active
+**Evidence:** confirmed by a relay that dropped the answer between the CLI and the live server
+**Source:** review finding on PR #112 and a live Rex relay probe, 2026-12-08
+**Revisit when:** the CLI changes the exit status or text of a control-stream read failure, or Rex changes what an idempotency key covers
+
+A relay between the CLI and the live server forwarded a `session.new_window` request and then closed the connection instead of passing the answer back. Rex had already created the tab. The CLI exited 1 with `Error: reading API control: reading control message: failed to get reader: failed to read frame header: EOF`. A second call with the same `idempotency_key` returned the same window and block IDs at the same revision, and the session had gained exactly one tab. `rex api describe` states the rule for both `session.new_window` and `session.create`: a call that repeats the key of an earlier successful call to the same method by the same principal, a short time later, creates nothing and returns the earlier response. Only `session.new_window` was measured.
+
+Creation is therefore retried once with the same key in two cases: the CLI process failed to run or was stopped at its timeout, and the CLI reported that it could not read the control stream (exit 1 and the `Error: reading API control: ` prefix). The CLI attaches the session on the same connection before it sends the request, so that message can also mean Rex never saw the request. The same key makes the retry correct in both cases, and the retry is immediate because the contract promises the replay only for a short time. Without the retry the button reported a failure and left an idle tab behind, and pressing it again, with a new key, opened a second one.
+
+An explicit answer is never retried. A rejection arrives in another form, such as exit 3 with `Error: stream response "control-1" failed: session <id> not found (status=404 code=session_not_found)`, and a retry would only be rejected again. A failed dial exits 4 and has sent nothing. The command write is not retried either: a write carries no key, and a command typed twice runs twice.
+
 ## Discovery leaves Rex stopped until a foreground request needs it
 
 **Type:** decision

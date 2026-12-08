@@ -144,7 +144,7 @@ private func createRexLaunchTarget(
         let response: String
         do {
             response = try rpc.call(method, parameters: parameters)
-        } catch RexControlError.subprocessFailed {
+        } catch RexControlError.subprocessFailed, RexControlError.replyLost {
             // The request may already have created the tab. Retry immediately with the same key.
             response = try rpc.call(method, parameters: parameters)
         }
