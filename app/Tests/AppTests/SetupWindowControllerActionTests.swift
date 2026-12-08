@@ -12,7 +12,7 @@ final class SetupWindowControllerActionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        let keys = ["terminal", languagePreferenceKey, "baseDirectory", "lastRequestAt", "toolAvailability", "toolExecutables"]
+        let keys = ["terminal", "tabActivation", languagePreferenceKey, "baseDirectory", "lastRequestAt", "toolAvailability", "toolExecutables"]
         savedDefaults = Dictionary(uniqueKeysWithValues: keys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
         savedResources = AppLocalization.resourcesPath
         savedTagOverride = AppLocalization.tagOverrideForTesting
@@ -81,7 +81,7 @@ final class SetupWindowControllerActionTests: XCTestCase {
         let finishWezTerm = DispatchSemaphore(value: 0)
         let wezTermReturned = DispatchSemaphore(value: 0)
         let cmuxReturned = DispatchSemaphore(value: 0)
-        effects.terminalRunner = { _, terminal in
+        effects.terminalRunner = { _, terminal, _ in
             if terminal == .wezterm {
                 wezTermStarted.signal()
                 _ = finishWezTerm.wait(timeout: .now() + 5)
@@ -285,9 +285,27 @@ final class SetupWindowControllerActionTests: XCTestCase {
         XCTAssertEqual(effects.openedApplicationIDs, [rexBundleID])
     }
 
+    func testTerminalTestUsesStoredBackgroundActivation() throws {
+        let effects = SetupWindowControllerEffectsStub()
+        effects.terminalRunner = { _, terminal, activation in
+            XCTAssertEqual(terminal, .rex)
+            XCTAssertEqual(activation, .background)
+        }
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer { PermissionChecker.rexConnectionStatusProvider = savedProvider }
+        PermissionChecker.rexConnectionStatusProvider = { .reachable }
+        Settings.tabActivation = .background
+        let controller = makeController(.rex, effects: effects.dependencies)
+        let window = try XCTUnwrap(controller.window)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        sendAction(controller.generalPaneForTesting.terminalTestButton)
+        let success = localized("app.setup.general.terminalTest.success.tab")
+        try pump(until: { controller.generalPaneForTesting.terminalTestResultTextForTesting == success }, in: window)
+    }
+
     func testRexTerminalTestFailureUsesSelectedLanguage() throws {
         let effects = SetupWindowControllerEffectsStub()
-        effects.terminalRunner = { _, terminal in
+        effects.terminalRunner = { _, terminal, _ in
             XCTAssertEqual(terminal, .rex)
             throw TerminalError.rexRPCFailed("write")
         }
@@ -305,7 +323,7 @@ final class SetupWindowControllerActionTests: XCTestCase {
 
     func testATerminalTestFailureIsTranslatedWhenItIsDrawn() throws {
         let effects = SetupWindowControllerEffectsStub()
-        effects.terminalRunner = { _, _ in throw TerminalError.cmuxSocketDenied }
+        effects.terminalRunner = { _, _, _ in throw TerminalError.cmuxSocketDenied }
         let controller = makeController(.cmux, effects: effects.dependencies)
         let window = try XCTUnwrap(controller.window)
         _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
@@ -383,7 +401,7 @@ private final class SetupWindowControllerEffectsStub {
     var checkedPaths: [String] = []
     var openedURLs: [URL] = []
     var openedApplicationIDs: [String] = []
-    var terminalRunner: (String, Terminal) throws -> Void = { _, _ in }
+    var terminalRunner: (String, Terminal, TabActivation) throws -> Void = { _, _, _ in }
     var relaunchCount = 0
     var relaunchError: Error?
     var terminateCount = 0
@@ -408,8 +426,8 @@ private final class SetupWindowControllerEffectsStub {
                 self?.openedApplicationIDs.append(bundleID)
                 return self != nil
             },
-            runTerminal: { [weak self] command, terminal in
-                try self?.terminalRunner(command, terminal)
+            runTerminal: { [weak self] command, terminal, activation in
+                try self?.terminalRunner(command, terminal, activation)
             },
             relaunch: { [weak self] in
                 guard let self else { return }

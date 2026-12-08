@@ -299,7 +299,7 @@ struct SetupWindowControllerEffects {
     let fileExists: (URL) -> Bool
     let openURL: (URL) -> Bool
     let openApplication: (String) -> Bool
-    let runTerminal: (String, Terminal) throws -> Void
+    let runTerminal: (String, Terminal, TabActivation) throws -> Void
     let relaunch: () throws -> Void
     let terminate: () -> Void
     let installExtensionCopyIfNeeded: () throws -> Void
@@ -318,8 +318,8 @@ struct SetupWindowControllerEffects {
             guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else { return false }
             return workspace.open(url)
         },
-        runTerminal: { command, terminal in
-            _ = try runInTerminal(command: command, terminal: terminal)
+        runTerminal: { command, terminal, activation in
+            _ = try runInTerminal(command: command, terminal: terminal, activation: activation)
         },
         relaunch: {
             let task = Process()
@@ -1435,6 +1435,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
     @objc private func testTerminal() {
         let terminal = Settings.terminal
+        let activation = Settings.tabActivation
         let command = testCommand.command
         terminalTestAttempt += 1
         let attempt = terminalTestAttempt
@@ -1443,7 +1444,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
         let runTerminal = effects.runTerminal
         DispatchQueue.global().async { [weak self] in
             var failure: Error?
-            do { try runTerminal(command, terminal) } catch { failure = error }
+            do { try runTerminal(command, terminal, activation) } catch { failure = error }
             DispatchQueue.main.async {
                 guard let self, self.terminalTestAttempt == attempt else { return }
                 if let failure { self.terminalTestResult = .failed(terminal, failure) }
