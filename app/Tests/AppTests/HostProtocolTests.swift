@@ -1434,6 +1434,10 @@ final class HostProtocolTests: XCTestCase {
     }
 
     func testNonCmuxBatchKeepsPerItemRunnerAndDoesNotUseGroupedHook() throws {
+        let defaults = UserDefaults.standard
+        let originalTerminal = defaults.object(forKey: "terminal")
+        defer { defaults.set(originalTerminal, forKey: "terminal") }
+
         let emptyVariables: [String: Any] = [:]
         let request: [String: Any] = [
             "command": "echo legacy-batch",
@@ -1450,14 +1454,13 @@ final class HostProtocolTests: XCTestCase {
         )
 
         let lock = NSLock()
-        var perItemCalls = 0
+        var perItemTerminals: [Terminal] = []
         var groupedCalls = 0
         let server = HostServer(
             socketPath: path,
             runInTerminal: { _, terminal, _, _ in
                 lock.lock()
-                perItemCalls += 1
-                XCTAssertEqual(terminal, .iterm)
+                perItemTerminals.append(terminal)
                 lock.unlock()
                 return .none
             },
@@ -1477,15 +1480,17 @@ final class HostProtocolTests: XCTestCase {
             try? FileManager.default.removeItem(atPath: directory)
         }
 
-        UserDefaults.standard.set(Terminal.iterm.rawValue, forKey: "terminal")
-        let relay = RelayAtTheDoor()
-        relay.connectAndAsk(request, at: path, givingUp: 10)
-        let response = try answer(for: relay)
-        XCTAssertEqual(response["success"] as? Bool, true)
+        for terminal: Terminal in [.iterm, .rex] {
+            defaults.set(terminal.rawValue, forKey: "terminal")
+            let relay = RelayAtTheDoor()
+            relay.connectAndAsk(request, at: path, givingUp: 10)
+            let response = try answer(for: relay)
+            XCTAssertEqual(response["success"] as? Bool, true, terminal.rawValue)
+        }
         lock.lock()
-        let observed = (perItemCalls, groupedCalls)
+        let observed = (perItemTerminals, groupedCalls)
         lock.unlock()
-        XCTAssertEqual(observed.0, 2)
+        XCTAssertEqual(observed.0, [.iterm, .iterm, .rex, .rex])
         XCTAssertEqual(observed.1, 0)
     }
 

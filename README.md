@@ -40,6 +40,7 @@
 | Warp | No Automation permission | The Accessibility permission, and the target tab stays visible while input is delivered |
 | cmux | Socket control mode `automation` (`password` and `allowAll` also work) | Shell integration must expose the surface's tty; delivery can continue in a background tab |
 | cmux NIGHTLY | The same as cmux; a separate selection that never falls back to stable | The same as cmux |
+| Rex | Enable **Remote Control** in Rex settings under **General**. Required only for **Switch to terminal**. | Typed input is addressed to the tab's terminal block and continues in the background. No additional permission is needed. |
 
 The last column applies only to typed claude input. A button with no claude input, or whose one input rides in the opening message, needs only the required setup — see [claude input](#claude-input).
 
@@ -59,7 +60,7 @@ The settings window has General, GitHub and Slack toolbar panes. Its shared firs
 
 1. **First install** — Click the green [Install in Chrome] button. The app copies the extension folder path, opens `chrome://extensions` and expands the four checklist steps. In Chrome, turn on **Developer mode**, click **Load unpacked**, then use **⇧⌘G → ⌘V → Enter → Select**. Keep Developer mode on — from Chrome 133, turning it off disables unpacked extensions.
 2. **General** — Choose one of the [supported terminals](#supported-terminals), then use [Terminal Test] to check that a command opens in a new tab or workspace. This test does not verify that Chrome sent a request or that claude input was delivered.
-3. **After running** — Choose whether a button switches to the new terminal or keeps the current screen in front. Warp always switches to its new tab and shows this choice disabled.
+3. **After running** — Choose whether a button switches to the new terminal or keeps the current screen in front. Warp always switches to its new tab and shows this choice disabled. For Rex, enable Remote Control before testing **Switch to terminal**. With **Keep current screen**, open Rex first.
 4. **GitHub** — Set the repository base folder if you want commands to look there before cloning an unfamiliar repository. The window shows a notice only when that setting cannot be used.
 5. **Slack** — Set the work folder and optional claude instruction, then record a shortcut if you want to open Slack threads from the keyboard.
 
@@ -67,7 +68,7 @@ The settings window has General, GitHub and Slack toolbar panes. Its shared firs
 <summary>More on the settings window</summary>
 
 - **First-install checklist** — Native Host registration is checked and repaired when the app starts. After loading the extension, open a GitHub pull-request page and press any Terminal Checkout button once; the recorded request means an extension context reached the app, not that its command succeeded.
-- **Connection details** in General shows the Chrome request record, Native Host, app socket, selected terminal and login-shell tool results. For cmux, use [Copy cmux settings and open the file] or [Check cmux status again].
+- **Connection details** in General shows the Chrome request record, Native Host, app socket, selected terminal and login-shell tool results. For cmux, use [Copy cmux settings and open the file] or [Check cmux status again]. Rex reports one of these states: **Rex not installed**, **Rex unavailable**, **Remote Control required for foreground tabs**, **Reachable**.
 - **Permissions and problems** — iTerm2 automation, cmux socket access and Warp Accessibility requirements appear as problem blocks when they need attention. The cmux status does not treat access denial as “not running.” Automation is recommended for cmux socket control; password and allowAll modes also permit it.
 - **Warp claude input** — Accessibility is needed only for buttons that schedule typed claude input. The four shipped presets that schedule claude input all use that route. Delivery can continue only while the Warp tab is visible; without the permission, the app refuses the button before opening a tab.
 - **Repository base folder** — When it is empty, commands use zoxide. If zoxide has no matching repository, the configured base folder is the fallback; a missing repository is cloned there with `gh`, which must be installed and authenticated.
@@ -87,7 +88,7 @@ git pull --ff-only
 ./install.sh
 ```
 
-Then refresh the extension at `chrome://extensions` (↻ on the Terminal Checkout card) and reload your GitHub tabs. A rebuild whose code changed also changes the app's ad-hoc signing identity, so iTerm2 users allow the Automation prompt once more, and Warp users of typed claude input grant Accessibility again ([Troubleshooting](#troubleshooting)).
+Then refresh the extension at `chrome://extensions` (↻ on the Terminal Checkout card) and reload your GitHub tabs. A rebuild whose code changed also changes the app's ad-hoc signing identity, so iTerm2 users allow the Automation prompt once more, and Warp users of typed claude input grant Accessibility again ([Troubleshooting](#troubleshooting)). Rex needs no macOS permission, so a rebuild changes nothing for it.
 
 <details>
 <summary>Presets improved since you last saved?</summary>
@@ -182,6 +183,7 @@ If a button's command runs `claude`, select it on the example page to edit up to
 - Delivery holds while claude's trust prompt for a first-time folder is up. Accept within about **15 seconds** and it continues; take longer and it gives up from that input on.
 - The log says **sent**, not delivered. Whether claude turned a submitted line into a message is not something anything outside the TUI can establish, so the app does not claim it. If a return key never took effect, that input is lost and the log still counts it as sent.
 - **On cmux and cmux NIGHTLY, delivery is addressed to the created surface and continues in a background tab**; neither channel uses Warp's focus-dependent screen proof or needs Accessibility permission.
+- **Rex sends typed input to the new tab's terminal block**. Delivery continues in background tabs and needs no Accessibility permission.
 
 </details>
 
@@ -209,6 +211,8 @@ Enter or the send button sends; the button shows ⏳, then ✅ or ❌. ✅ means
 
 ### Known limits
 
+- With multiple Rex windows, the new tab can go to the session of the most recently attached window. Rex does not report which window is frontmost.
+- With **Keep current screen**, open Rex first. Terminal Checkout refuses background requests while Rex is closed.
 - Inputs are single-line only.
 - The app clears the input box before each input and attempts cleanup when delivery ends; this can erase a draft you type during delivery. Cleanup can fail, leaving text that Enter would submit.
 - A button whose inputs are typed is **refused before anything opens** — ❌, no tab — when the app can tell it couldn't deliver them: on Warp without the Accessibility permission or the bundled injection helper, and on WezTerm with no WezTerm window running. A button with no claude input, or whose one input rides in the opening message, is unaffected; a click that carries a note is judged with the note included.
@@ -326,12 +330,12 @@ flowchart LR
     APP --> TERM["your terminal"]
 ```
 
-macOS attributes Automation permission to the *responsible process*, so a native host that Chrome spawned and that drove the terminal itself would put that permission on Chrome. Here the relay Chrome spawns only forwards bytes to the app's unix socket, launching the app in the background if it isn't running. The app, started through LaunchServices as its own responsible process, validates the request, renders the command, decides how claude input is delivered, and drives the terminal — so the permission attaches to Terminal Checkout, never to the browser. Why each piece is shaped this way is recorded in [`docs/context/`](docs/context/index.md).
+macOS attributes Automation permission to the *responsible process*, so a native host that Chrome spawned and that drove the terminal itself would put that permission on Chrome. Here the relay Chrome spawns only forwards bytes to the app's unix socket, launching the app in the background if it isn't running. The app, started through LaunchServices as its own responsible process, validates the request, renders the command, decides how claude input is delivered, and drives the terminal — so the permission attaches to Terminal Checkout, never to the browser. Why each piece is shaped this way is recorded in [`docs/context/`](docs/context/index.md). Rex uses its own Remote Control setting to show foreground tabs and requires no macOS Automation permission.
 
 ## Security
 
 - Command templates are trusted configuration you wrote; values read from GitHub pages pass the [variables](#variables) character whitelist, which prevents command injection.
-- The app socket, cmux automation mode and the Warp injection helper trust every process of the same macOS user.
+- The app socket, cmux automation mode, the local Rex server, and the Warp injection helper trust every process of the same macOS user.
 - The extension runs only on `https://github.com`.
 - A script running on the GitHub page — an XSS, or another extension with access to the site — can change a note's text before you press send, and claude takes it as yours. It cannot send a note by itself: faked clicks and key presses are ignored.
 
@@ -379,6 +383,20 @@ In General, open Connection details and choose [Copy cmux settings and open the 
 <summary><b>The cmux or cmux NIGHTLY command ran but claude input is missing</b></summary>
 
 The pane's shell integration may be off, so `debug.terminals` has no tty for the surface; the command is kept, but claude input is abandoned. Check the app log with `log show --predicate 'subsystem == "com.dazebug.terminal-checkout"' --last 15m --info`.
+
+</details>
+
+<details>
+<summary><b>Rex Remote Control is off</b></summary>
+
+If Connection details shows **Remote Control required for foreground tabs**, a foreground request fails before creating a tab. For “Switch to terminal”, enable Remote Control in Rex Settings → General → Remote Control. “Keep current screen” works without it. Then select [Check Rex status again].
+
+</details>
+
+<details>
+<summary><b>Rex is not running</b></summary>
+
+If Connection details shows **Rex unavailable**, select [Open Rex], then [Check Rex status again] before requesting a background tab. Background tabs require Rex to be running. Foreground requests start Rex when needed.
 
 </details>
 

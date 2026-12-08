@@ -75,6 +75,7 @@ struct SetupWindowSnapshot {
     let iTermAutomation: AutomationStatus?
     let cmuxStableSocket: CmuxSocketStatus?
     let cmuxNightlySocket: CmuxSocketStatus?
+    let rexConnection: RexConnectionStatus?
     let warpAccessibilityGranted: Bool
     let tools: SetupWindowToolResults?
     let baseDirectory: SetupWindowBaseDirectoryStatus
@@ -96,6 +97,7 @@ struct SetupWindowSnapshot {
         iTermAutomation: AutomationStatus? = .granted,
         cmuxStableSocket: CmuxSocketStatus? = .reachable,
         cmuxNightlySocket: CmuxSocketStatus? = .reachable,
+        rexConnection: RexConnectionStatus? = nil,
         warpAccessibilityGranted: Bool = true,
         tools: SetupWindowToolResults? = nil,
         baseDirectory: SetupWindowBaseDirectoryStatus = .unconfigured,
@@ -116,6 +118,7 @@ struct SetupWindowSnapshot {
         self.iTermAutomation = iTermAutomation
         self.cmuxStableSocket = cmuxStableSocket
         self.cmuxNightlySocket = cmuxNightlySocket
+        self.rexConnection = rexConnection
         self.warpAccessibilityGranted = warpAccessibilityGranted
         self.tools = tools
         self.baseDirectory = baseDirectory
@@ -179,6 +182,8 @@ enum SetupWindowProblemCopy: Equatable {
     case cmuxNotRunning(CmuxChannel)
     case cmuxAccessDenied(CmuxChannel)
     case cmuxCheckFailed(CmuxChannel, detail: String)
+    case rexNotRunning
+    case rexRemoteControlOff
     case warpAccessibilityRequired
     case toolUnavailable(name: String)
     case criticalToolUnavailable(name: String)
@@ -397,8 +402,9 @@ enum SetupWindowPresentationModel {
             current.append(.init(severity: .error, copy: .appSocketUnavailable))
         }
 
+        let selectedRexMissing = snapshot.selectedTerminal == .rex && snapshot.rexConnection == .notInstalled
         if snapshot.selectedTerminal.cmuxChannel == nil,
-           snapshot.isInstalled(snapshot.selectedTerminal) == false {
+           selectedRexMissing || snapshot.isInstalled(snapshot.selectedTerminal) == false {
             current.append(.init(
                 severity: .error,
                 copy: .selectedTerminalNotInstalled(snapshot.selectedTerminal)
@@ -433,6 +439,16 @@ enum SetupWindowPresentationModel {
             problems.append(.init(severity: .warning, copy: .iTermAutomation(issue)))
         case .wezterm:
             break
+        case .rex:
+            guard snapshot.isInstalled(.rex) != false else { return }
+            switch snapshot.rexConnection {
+            case .notRunning:
+                problems.append(.init(severity: .warning, copy: .rexNotRunning))
+            case .remoteControlOff where snapshot.tabActivation == .foreground:
+                problems.append(.init(severity: .warning, copy: .rexRemoteControlOff))
+            case .notInstalled, .reachable, .remoteControlOff, nil:
+                break
+            }
         case .warp:
             guard snapshot.isInstalled(.warp) != false,
                   !snapshot.warpAccessibilityGranted,
@@ -557,5 +573,18 @@ enum SetupWindowPresentationModel {
             )
         )
         return SetupWindowPreviewModels(general: general, github: github, slack: slack)
+    }
+}
+
+extension Terminal {
+    var displayName: String {
+        switch self {
+        case .iterm: return "iTerm2"
+        case .wezterm: return "WezTerm"
+        case .warp: return "Warp"
+        case .cmux: return "cmux"
+        case .cmuxNightly: return "cmux NIGHTLY"
+        case .rex: return "Rex"
+        }
     }
 }

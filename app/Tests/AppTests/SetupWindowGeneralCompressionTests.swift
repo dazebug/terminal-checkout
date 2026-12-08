@@ -32,12 +32,9 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
     }
 
     private let locales = ["en", "ko", "ja", "zh-Hans", "zh-Hant"]
+    private var savedDefaults: [String: Any?] = [:]
     private var savedResources: String?
     private var savedTagOverride: String?
-    private var savedTerminal: Terminal!
-    private var savedLastRequestAt: Date?
-    private var savedTools: [String: Bool]?
-    private var savedExecutables: [String: Bool]?
     private var savedInstallProvider: (Terminal) -> Bool = { _ in true }
     private var savedAutomationProvider: () -> AutomationStatus = { .granted }
     private var savedCmuxProvider: (CmuxChannel) -> CmuxSocketStatus = { _ in .reachable }
@@ -46,12 +43,10 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        let keys = ["terminal", "tabActivation", "lastRequestAt", "toolAvailability", "toolExecutables"]
+        savedDefaults = Dictionary(uniqueKeysWithValues: keys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
         savedResources = AppLocalization.resourcesPath
         savedTagOverride = AppLocalization.tagOverrideForTesting
-        savedTerminal = Settings.terminal
-        savedLastRequestAt = Settings.lastRequestAt
-        savedTools = Settings.toolAvailability
-        savedExecutables = Settings.toolExecutables
         savedInstallProvider = PermissionChecker.terminalInstallationStatusProvider
         savedAutomationProvider = PermissionChecker.iTermAutomationStatusProvider
         savedCmuxProvider = PermissionChecker.cmuxSocketStatusProvider
@@ -64,17 +59,52 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
     }
 
     override func tearDown() {
+        for (key, value) in savedDefaults {
+            UserDefaults.standard.set(value, forKey: key)
+        }
         AppLocalization.resourcesPath = savedResources
         AppLocalization.tagOverrideForTesting = savedTagOverride
-        Settings.terminal = savedTerminal
-        Settings.lastRequestAt = savedLastRequestAt
-        Settings.toolAvailability = savedTools
-        Settings.toolExecutables = savedExecutables
         PermissionChecker.terminalInstallationStatusProvider = savedInstallProvider
         PermissionChecker.iTermAutomationStatusProvider = savedAutomationProvider
         PermissionChecker.cmuxSocketStatusProvider = savedCmuxProvider
         PermissionChecker.accessibilityStatusProvider = savedAccessibilityProvider
         super.tearDown()
+    }
+
+    func testEveryTerminalHasOneDisplayName() {
+        let names = Terminal.allCases.map(\.displayName)
+        XCTAssertEqual(Set(names), ["iTerm2", "WezTerm", "Warp", "cmux", "cmux NIGHTLY", "Rex"])
+        XCTAssertEqual(names.count, Set(names).count)
+        XCTAssertEqual(Terminal.rex.displayName, "Rex")
+    }
+
+    func testRexConnectionStatesAppearInGeneralWithTheirTone() throws {
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer {
+            PermissionChecker.rexConnectionStatusProvider = savedProvider
+        }
+        AppLocalization.tagOverrideForTesting = "en"
+        PermissionChecker.rexConnectionStatusProvider = { .reachable }
+        let controller = makeController(.rex)
+        let window = try XCTUnwrap(controller.window)
+        let states: [(RexConnectionStatus, String, SetupWindowGeneralStatusTone)] = [
+            (.notInstalled, "Rex not installed", .error),
+            (.notRunning, "Rex unavailable", .warning),
+            (.remoteControlOff, "Remote Control required for foreground tabs", .warning),
+            (.reachable, "Reachable", .success),
+        ]
+        for (status, text, tone) in states {
+            PermissionChecker.rexConnectionStatusProvider = { status }
+            PermissionChecker.terminalInstallationStatusProvider = { $0 != .rex || status != .notInstalled }
+            Settings.tabActivation = .background
+            controller.refreshForTesting()
+            _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+            let pane = controller.generalPaneForTesting
+            XCTAssertEqual(pane.terminalStatusTextForTesting, text)
+            XCTAssertEqual(pane.terminalStatusColorForTesting, tone.color.cgColor)
+            XCTAssertTrue(pane.activationSegment.isEnabled)
+            XCTAssertEqual(pane.activationSegment.selectedSegment, 1)
+        }
     }
 
     func testNoVisibleControlIsCompressedAcrossLocalesPanesAndTerminalStates() throws {
@@ -180,7 +210,7 @@ final class SetupWindowGeneralCompressionTests: XCTestCase {
             .init(terminal: .iterm, automation: .granted, cmux: .reachable, accessibilityGranted: true,
                   expectedKey: "app.setup.general.status.terminalNotInstalled", isInstalled: false),
             .init(terminal: .cmux, automation: .granted, cmux: .reachable, accessibilityGranted: true,
-                  expectedKey: "app.setup.general.status.cmux.reachable"),
+                  expectedKey: "app.setup.general.status.reachable"),
             .init(terminal: .cmuxNightly, automation: .granted, cmux: .denied, accessibilityGranted: true,
                   expectedKey: "app.setup.general.status.cmux.accessDenied"),
             .init(terminal: .cmux, automation: .granted, cmux: .denied, accessibilityGranted: true,

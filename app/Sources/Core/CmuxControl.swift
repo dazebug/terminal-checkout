@@ -226,7 +226,7 @@ public func cmuxRPCEnvironment(
 /// anywhere, and without its CR it sits unsubmitted in the prompt.
 public let darwinCanonicalLineLimit = 1024
 
-public enum CmuxCommandGate: Equatable {
+public enum ShellCommandSendGate: Equatable {
     case send
     case waitLonger
     case sendDespiteCanonical
@@ -238,9 +238,9 @@ public enum CmuxCommandGate: Equatable {
 /// measured canonical limit is safe to send immediately because the buffer preserves all of it,
 /// including CR. Only a larger payload waits for raw mode; if raw mode is still unknown at the
 /// deadline, that payload is refused rather than silently truncated.
-public func cmuxCommandSendGate(
+public func shellCommandSendGate(
     rawModeObserved: Bool?, deadlineExpired: Bool, payloadByteCount: Int
-) -> CmuxCommandGate {
+) -> ShellCommandSendGate {
     if rawModeObserved == true { return .send }
     if payloadByteCount <= darwinCanonicalLineLimit { return .sendDespiteCanonical }
     return deadlineExpired ? .refuseTooLong : .waitLonger

@@ -6,7 +6,7 @@ Per-terminal pitfalls already confirmed (WezTerm's window selection and GUI-app 
 
 ## 1. Code touch points
 
-Terminal identifiers are defined by Core's `enum Terminal` (`Terminal.swift`), and the app stores the rawValue under the `terminal` key in `UserDefaults` (`iterm`, `wezterm`, `warp`, `cmux`, `cmux-nightly`). The extension doesn't know this value and gets no way to learn it — behaviorally there is nothing to touch on the extension side.
+Terminal identifiers are defined by Core's `enum Terminal` (`Terminal.swift`), and the app stores the rawValue under the `terminal` key in `UserDefaults` (`iterm`, `wezterm`, `warp`, `cmux`, `cmux-nightly`, `rex`). The extension doesn't know this value and gets no way to learn it — behaviorally there is nothing to touch on the extension side.
 
 Adding a case makes every default-less switch (the execution dispatch and the setup window's terminal restore) surface as compile errors. The compiler does not catch visibility conditions or guidance written as `==` comparisons, nor the terminal selector, status blocks, previews, or documentation, so check the touch points below as well.
 
@@ -15,6 +15,7 @@ Adding a case makes every default-less switch (the execution dispatch and the se
 | Spot | To do |
 |:---|:---|
 | `Terminal` (`Terminal.swift`) | Add the case. Also add a one-line rawValue literal to the stored-value oracle test (`TerminalIdentifierTests`) |
+| CLI discovery and transport (`findRexCLI`, `RexRPC`, and `classifyRexFailure` in `app/Sources/Core/RexControl.swift`) | Resolve an executable without assuming the GUI app's PATH. Keep status probes free of startup side effects (every Rex CLI call passes `--autostart=false`). Send user text as UTF-8 JSON on stdin. Pass both session and block IDs to block calls, and distinguish CLI refusal, missing block, absent server, and a lost reply from stderr and the exit status |
 | `CmuxChannel` (`CmuxControl.swift`) | For a new channel such as dev or staging, update its bundle id, pointer filename and bundle CLI path, then follow the `Terminal`, setup-window, status, test, install, README and context rows below |
 | `TerminalRunner.runInTerminal(command:terminal:claudeInput: ClaudeDelivery.Admission?)` | Add the execution branch (the compile error shows you where). `claudeInput` is the admission reserved for typed input delivery — and it is **not** "this button has claude inputs", it is "these inputs will be typed rather than riding in argv" (`ClaudeInputPlan.swift`), which is **always** true for the four shipped presets that schedule claude input, since all four are `!`-only, and vacuously false for the other nine, which schedule none |
 | `TerminalRunner.claudeInputBlocker` | Decide what makes typing impossible for this terminal **before anything is created**, and return it. The switch has no `default`, so the compile error brings you here — but returning nil is not the end of the job: if the answer only becomes known deeper in your `runInXxx` (WezTerm learns it when the mux does not answer), raise it there through `claudeInputRejection` while nothing has been spawned yet. Anything discovered *after* the tab exists is a log line, not a rejection |
@@ -80,7 +81,7 @@ Start with the new terminal selected in the General pane, clear any relevant pro
 - [ ] `{cd}` with a base directory set and `<base>/<repo>` existing but **not** a git repository (an empty folder is enough) — the chain must not settle there: `fatal: not a git repository` appears and the clone clause takes over (empty folder) or stops visibly (non-empty)
 - [ ] A long `&&` chain (create worktree → cd → merge → claude) reaches its final step
 
-**Slack thread shortcut (repeat for iTerm2, WezTerm, Warp, cmux stable, and cmux NIGHTLY separately)**
+**Slack thread shortcut (repeat for iTerm2, WezTerm, Warp, cmux stable, cmux NIGHTLY, and Rex separately)**
 
 - [ ] With a shortcut set, copy a Slack message link and press the shortcut with Slack in front → exactly one session opens in the selected terminal.
 - [ ] Press it again with another app in front → exactly one new session opens; the same link is not deduplicated.
@@ -90,7 +91,7 @@ Start with the new terminal selected in the General pane, clear any relevant pro
 
 **Window selection**
 
-- [ ] With two or more windows open and the second one active, run → the tab appears in the window you were looking at
+- [ ] With two or more windows open and the second one active, run → the tab appears in the expected window (for Rex, use the session-selection check below)
 - [ ] Fallback when no window to attach the tab to is found
 - [ ] Fallback when the chosen window closed just before tab creation (giving up here pops a new window)
 - [ ] With the terminal not running at all — does it open as a new window, and is claude input abandoned in that case?
@@ -198,7 +199,7 @@ Start with the new terminal selected in the General pane, clear any relevant pro
 - [ ] The note reaches claude in each of the N sessions the batch opens, in the terminal the app is set to, after the stored inputs (`issue-list.triageClaude`) or as the only input (`pr-list.checkoutClaude`)
 - [ ] A list body click without a note still sends the batch it always did
 
-- [ ] A long note on the argv route in iTerm2 and in WezTerm: on `pr.worktreeClaude` with a base directory set, send a note of about 4000 bytes — the whole command reaches the shell and submits. The app waits for raw mode before a long command only on cmux, so a new tab that is still in canonical mode keeps 1024 bytes of an unread line and drops the rest; if the command arrives cut short, record it — it is the known limit of those two terminals, not a note defect
+- [ ] A long note on the argv route in iTerm2 and in WezTerm: on `pr.worktreeClaude` with a base directory set, send a note of about 4000 bytes — the whole command reaches the shell and submits. Neither iTerm2 nor WezTerm waits for raw mode for a long command, so a new tab that is still in canonical mode keeps 1024 bytes of an unread line and drops the rest; if the command arrives cut short, record it — it is the known limit of those two terminals, not a note defect
 
 **Terminals using an in-pane helper (Warp)**
 
@@ -232,6 +233,23 @@ Start with the new terminal selected in the General pane, clear any relevant pro
 - [ ] When cmux's version is raised, confirm all nine app-issued RPC methods still exist, `debug.terminals` reports a tty basename, `workspace.create` returns `surface_id`, and `cmux ping` prints PONG.
 - [ ] With shell integration disabled in a cmux pane, `debug.terminals` leaves tty null: the command runs, claude input is abandoned, and the reason is logged.
 - [ ] When adding a cmux channel such as dev or staging, update `CmuxChannel`'s bundle and pointer data, the `Terminal` mapping, App selection and status, tests, install preflight, README, and context before adding its device checks.
+
+**Rex**
+
+- [ ] On a Mac or test account with Rex as the only supported terminal, run install preflight → Rex is listed among the detected terminals and the installation proceeds.
+- [ ] Check General Connection Details in four conditions → **Rex not installed** when absent, **Rex unavailable** with no connected local Mac app client (including when only the server is running), **Remote Control required for foreground tabs** when the local app refuses Remote Control, and **Reachable** when it accepts Remote Control.
+- [ ] With Remote Control off, request a foreground tab → the request fails with guidance to enable Remote Control in Rex settings, and the session's tab list is unchanged.
+- [ ] Leave Remote Control off and request a background tab → the command runs in a new tab, the selected tab stays selected, and the frontmost app keeps keyboard focus.
+- [ ] With Rex quit, request a background tab → the request is rejected without starting Rex. Then request a foreground tab with Remote Control enabled → Terminal Checkout starts Rex and shows the new tab. Record the time from the request to the tab becoming visible and note any first-window behavior.
+- [ ] Start with the Rex server stopped. Open and refresh Connection Details and try a background request → neither the GUI nor the server starts. Every CLI invocation must use `--autostart=false`; the foreground cold-start check above exercises the separate, explicit GUI launch.
+- [ ] Open two local Rex windows, note the order their sessions attached, then focus the earlier window. Run a button and record the target session ID → the tab goes to the last attached session, even when a different window was in front before the request. If a remote client is attached, confirm its session receives no new tab.
+- [ ] Run a button that types claude inputs into a background tab, then keep another app or tab selected throughout delivery → all inputs reach the target block in order. Confirm with the transcript and app log. Repeat with a single plain-text opening message to cover the argv route.
+- [ ] In a running Claude TUI, exercise clearing an input with a `!` shell-mode prefix → Ctrl+U clears the text and Backspace removes the prefix. Verify the following plain input appears as a user message in the transcript.
+- [ ] Replace the prepared Claude process before submission → the new process receives no submission from the old delivery. Check the transcript and app log for a withheld CR.
+- [ ] Send commands of exactly 1023 and 1024 UTF-8 bytes before CR, with distinct end markers → the first fits the canonical limit (1024 bytes including CR), and the second waits for raw mode or reports failure before writing. Also cover 1023 total bytes including CR and compare NFC and NFD inputs byte for byte. No truncated command may run.
+- [ ] Build several thousand lines of scrollback, including an old copy of the input probe text, then schedule input → only reflection on the current screen counts. Exercise a bounded format reply with a blob and an unreadable tail → a complete tail permits the normal reflection check, and an unreadable tail withholds CR.
+- [ ] Send Rex PR-list and issue-list batches at N=1 and N=25 → each successful row opens one tab and runs that row's command and scheduled input. Compare tab targets, transcripts and per-row results in source order. In a mixed-result batch, confirm that each failure stays associated with its own row.
+- [ ] When Rex is updated, run `rex --autostart=false api list` with the server running and confirm that the methods used by the app are still available in their API and block scopes. Record the Rex version, API revision, exit status and stderr for Remote Control refusal (403 with code `refused`), missing block, absent server (exit 4 with the autostart-disabled diagnostic), and a lost reply (exit 1 with `Error: reading API control: …`; reproducing it takes a relay that closes the connection after forwarding the request).
 
 ## 3. Verification tools
 

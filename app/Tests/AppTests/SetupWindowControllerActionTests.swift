@@ -4,12 +4,7 @@ import XCTest
 @testable import App
 
 final class SetupWindowControllerActionTests: XCTestCase {
-    private var savedTerminal: Terminal!
-    private var savedLanguage: String!
-    private var savedBaseDirectory: String!
-    private var savedLastRequestAt: Date?
-    private var savedTools: [String: Bool]?
-    private var savedExecutables: [String: Bool]?
+    private var savedDefaults: [String: Any?] = [:]
     private var savedResources: String?
     private var savedTagOverride: String?
     private var savedInstallationProvider: (Terminal) -> Bool = { _ in false }
@@ -17,12 +12,8 @@ final class SetupWindowControllerActionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        savedTerminal = Settings.terminal
-        savedLanguage = Settings.language
-        savedBaseDirectory = Settings.baseDirectory
-        savedLastRequestAt = Settings.lastRequestAt
-        savedTools = Settings.toolAvailability
-        savedExecutables = Settings.toolExecutables
+        let keys = ["terminal", "tabActivation", languagePreferenceKey, "baseDirectory", "lastRequestAt", "toolAvailability", "toolExecutables"]
+        savedDefaults = Dictionary(uniqueKeysWithValues: keys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
         savedResources = AppLocalization.resourcesPath
         savedTagOverride = AppLocalization.tagOverrideForTesting
         savedInstallationProvider = PermissionChecker.terminalInstallationStatusProvider
@@ -34,16 +25,14 @@ final class SetupWindowControllerActionTests: XCTestCase {
     }
 
     override func tearDown() {
-        Settings.terminal = savedTerminal
-        Settings.language = savedLanguage
-        Settings.baseDirectory = savedBaseDirectory
-        Settings.lastRequestAt = savedLastRequestAt
-        Settings.toolAvailability = savedTools
-        Settings.toolExecutables = savedExecutables
+        for (key, value) in savedDefaults {
+            UserDefaults.standard.set(value, forKey: key)
+        }
         AppLocalization.resourcesPath = savedResources
         AppLocalization.tagOverrideForTesting = savedTagOverride
         PermissionChecker.terminalInstallationStatusProvider = savedInstallationProvider
         PermissionChecker.cmuxSocketStatusProvider = savedCmuxStatusProvider
+        NotificationCenter.default.post(name: .terminalCheckoutLanguageChanged, object: nil)
         super.tearDown()
     }
 
@@ -92,7 +81,7 @@ final class SetupWindowControllerActionTests: XCTestCase {
         let finishWezTerm = DispatchSemaphore(value: 0)
         let wezTermReturned = DispatchSemaphore(value: 0)
         let cmuxReturned = DispatchSemaphore(value: 0)
-        effects.terminalRunner = { _, terminal in
+        effects.terminalRunner = { _, terminal, _ in
             if terminal == .wezterm {
                 wezTermStarted.signal()
                 _ = finishWezTerm.wait(timeout: .now() + 5)
@@ -260,9 +249,81 @@ final class SetupWindowControllerActionTests: XCTestCase {
         XCTAssertFalse(checklist.guideStepsContainer.isHiddenOrHasHiddenAncestor)
     }
 
+    func testRexSharedActionsOpenOnlyOnClickAndRefreshBothStatusSurfaces() throws {
+        let effects = SetupWindowControllerEffectsStub()
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer { PermissionChecker.rexConnectionStatusProvider = savedProvider }
+        var status = RexConnectionStatus.notRunning
+        PermissionChecker.rexConnectionStatusProvider = { status }
+        let controller = makeController(.rex, effects: effects.dependencies)
+        let window = try XCTUnwrap(controller.window)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        let block = try XCTUnwrap(controller.sharedPanelForTesting.problemBlockViews.first {
+            $0.problem.copy == .rexNotRunning
+        })
+        XCTAssertTrue(effects.openedApplicationIDs.isEmpty)
+        let open = try XCTUnwrap(block.actionButtons.first {
+            $0.action == NSSelectorFromString("openRex")
+        })
+        let refresh = try XCTUnwrap(block.actionButtons.first {
+            $0.action == NSSelectorFromString("refreshRexStatus")
+        })
+        sendAction(open)
+        XCTAssertEqual(effects.openedApplicationIDs, [rexBundleID])
+
+        status = .reachable
+        sendAction(refresh)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        XCTAssertTrue(block.isHidden)
+        XCTAssertEqual(controller.generalPaneForTesting.terminalDetailValueForTesting, localized("app.setup.general.status.reachable"))
+
+        status = .notRunning
+        sendAction(controller.generalPaneForTesting.rexRefreshButtonForTesting)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        XCTAssertFalse(block.isHidden)
+        XCTAssertEqual(controller.generalPaneForTesting.terminalDetailValueForTesting, localized("app.setup.general.status.rex.notRunning"))
+        XCTAssertEqual(effects.openedApplicationIDs, [rexBundleID])
+    }
+
+    func testTerminalTestUsesStoredBackgroundActivation() throws {
+        let effects = SetupWindowControllerEffectsStub()
+        effects.terminalRunner = { _, terminal, activation in
+            XCTAssertEqual(terminal, .rex)
+            XCTAssertEqual(activation, .background)
+        }
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer { PermissionChecker.rexConnectionStatusProvider = savedProvider }
+        PermissionChecker.rexConnectionStatusProvider = { .reachable }
+        Settings.tabActivation = .background
+        let controller = makeController(.rex, effects: effects.dependencies)
+        let window = try XCTUnwrap(controller.window)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        sendAction(controller.generalPaneForTesting.terminalTestButton)
+        let success = localized("app.setup.general.terminalTest.success.tab")
+        try pump(until: { controller.generalPaneForTesting.terminalTestResultTextForTesting == success }, in: window)
+    }
+
+    func testRexTerminalTestFailureUsesSelectedLanguage() throws {
+        let effects = SetupWindowControllerEffectsStub()
+        effects.terminalRunner = { _, terminal, _ in
+            XCTAssertEqual(terminal, .rex)
+            throw TerminalError.rexRPCFailed("write")
+        }
+        let savedProvider = PermissionChecker.rexConnectionStatusProvider
+        defer { PermissionChecker.rexConnectionStatusProvider = savedProvider }
+        PermissionChecker.rexConnectionStatusProvider = { .reachable }
+        AppLocalization.tagOverrideForTesting = "ko"
+        let controller = makeController(.rex, effects: effects.dependencies)
+        let window = try XCTUnwrap(controller.window)
+        _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+        sendAction(controller.generalPaneForTesting.terminalTestButton)
+        let expected = localized("app.test.failed", localized("app.error.rex.rpcFailed", "write"))
+        try pump(until: { controller.generalPaneForTesting.terminalTestResultTextForTesting == expected }, in: window)
+    }
+
     func testATerminalTestFailureIsTranslatedWhenItIsDrawn() throws {
         let effects = SetupWindowControllerEffectsStub()
-        effects.terminalRunner = { _, _ in throw TerminalError.cmuxSocketDenied }
+        effects.terminalRunner = { _, _, _ in throw TerminalError.cmuxSocketDenied }
         let controller = makeController(.cmux, effects: effects.dependencies)
         let window = try XCTUnwrap(controller.window)
         _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
@@ -339,7 +400,8 @@ private final class SetupWindowControllerEffectsStub {
     var workspaceOpenSucceeds = false
     var checkedPaths: [String] = []
     var openedURLs: [URL] = []
-    var terminalRunner: (String, Terminal) throws -> Void = { _, _ in }
+    var openedApplicationIDs: [String] = []
+    var terminalRunner: (String, Terminal, TabActivation) throws -> Void = { _, _, _ in }
     var relaunchCount = 0
     var relaunchError: Error?
     var terminateCount = 0
@@ -360,8 +422,12 @@ private final class SetupWindowControllerEffectsStub {
                 self.openedURLs.append(url)
                 return self.workspaceOpenSucceeds
             },
-            runTerminal: { [weak self] command, terminal in
-                try self?.terminalRunner(command, terminal)
+            openApplication: { [weak self] bundleID in
+                self?.openedApplicationIDs.append(bundleID)
+                return self != nil
+            },
+            runTerminal: { [weak self] command, terminal, activation in
+                try self?.terminalRunner(command, terminal, activation)
             },
             relaunch: { [weak self] in
                 guard let self else { return }

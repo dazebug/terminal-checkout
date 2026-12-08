@@ -145,7 +145,7 @@ final class SetupWindowPreviewView: NSView {
         bar.fill()
         drawWindowLights(at: NSPoint(x: rect.minX + 10, y: rect.minY + 8))
 
-        let title = terminalName(model.terminal)
+        let title = model.terminal.displayName
         (title as NSString).draw(
             in: NSRect(x: rect.minX + 45, y: rect.minY + 5, width: rect.width - 56, height: 14),
             withAttributes: [
@@ -305,7 +305,7 @@ final class SetupWindowPreviewView: NSView {
         bar.fill()
         drawWindowLights(at: NSPoint(x: rect.minX + 10, y: rect.minY + 8))
         drawText(
-            terminalName(model.terminal),
+            model.terminal.displayName,
             in: NSRect(x: rect.minX + 42, y: rect.minY + 4, width: rect.width - 50, height: 14),
             color: Theme.textFaint,
             font: Theme.ui(8, .medium)
@@ -375,7 +375,7 @@ final class SetupWindowPreviewView: NSView {
         bar.fill()
         drawWindowLights(at: NSPoint(x: rect.minX + 10, y: rect.minY + 8))
         drawText(
-            terminalName(model.terminal),
+            model.terminal.displayName,
             in: NSRect(x: rect.minX + 42, y: rect.minY + 4, width: rect.width - 50, height: 14),
             color: Theme.textFaint,
             font: Theme.ui(8, .medium)
@@ -587,15 +587,5 @@ final class SetupWindowPreviewView: NSView {
 
     private func drawPrompt(in rect: NSRect) {
         drawText(">_", in: rect, color: Theme.ok, font: Theme.mono(11, .semibold))
-    }
-}
-
-private func terminalName(_ terminal: Terminal) -> String {
-    switch terminal {
-    case .iterm: return "iTerm2"
-    case .wezterm: return "WezTerm"
-    case .warp: return "Warp"
-    case .cmux: return "cmux"
-    case .cmuxNightly: return "cmux NIGHTLY"
     }
 }

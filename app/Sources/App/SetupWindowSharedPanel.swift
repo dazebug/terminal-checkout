@@ -35,6 +35,8 @@ enum SetupWindowSharedPanelAction: String, CaseIterable, Hashable {
     case openAccessibilitySettings
     case openCmuxConfig
     case refreshCmuxStatus
+    case openRex
+    case refreshRexStatus
     case restartApp
     case openTerminalSettings
     case openSlackSettings
@@ -254,6 +256,7 @@ final class SetupWindowSharedPanel: NSView {
         .init(severity: .error, copy: .selectedTerminalNotInstalled(.iterm)),
         .init(severity: .error, copy: .iTermAutomation(.denied)),
         .init(severity: .warning, copy: .cmuxNotRunning(.stable)),
+        .init(severity: .warning, copy: .rexNotRunning),
         .init(severity: .warning, copy: .warpAccessibilityRequired),
         .init(severity: .warning, copy: .toolUnavailable(name: "zoxide")),
         .init(severity: .warning, copy: .toolUnavailable(name: "gh")),
@@ -274,6 +277,7 @@ final class SetupWindowSharedPanel: NSView {
         case .iTermAutomation: return "problem.iterm-automation"
         case .cmuxNotInstalled, .cmuxNotRunning, .cmuxAccessDenied, .cmuxCheckFailed:
             return "problem.cmux"
+        case .rexNotRunning, .rexRemoteControlOff: return "problem.rex"
         case .warpAccessibilityRequired: return "problem.warp-accessibility"
         case .toolUnavailable(let name), .criticalToolUnavailable(let name): return "problem.tool-\(name)"
         case .claudeUnavailable, .claudeNotExecutable: return "problem.tool-claude"
@@ -373,11 +377,15 @@ final class SetupWindowSharedPanel: NSView {
                 buttons: [button(localized("app.button.restartNow"), .restartApp)]
             )
         case .selectedTerminalNotInstalled(let terminal):
+            var buttons = [button(localized("app.setup.action.openTerminalSettings"), .openTerminalSettings)]
+            if terminal == .rex {
+                buttons.append(button(localized("app.setup.action.refreshRexStatus"), .refreshRexStatus))
+            }
             return SetupWindowSharedPanelBlockCopy(
-                title: localized("app.setup.problem.terminalNotInstalled.title", terminalName(terminal)),
+                title: localized("app.setup.problem.terminalNotInstalled.title", terminal.displayName),
                 paragraphs: [localized("app.setup.problem.terminalNotInstalled.cause")],
                 effects: [],
-                buttons: [button(localized("app.setup.action.openTerminalSettings"), .openTerminalSettings)]
+                buttons: buttons
             )
         case .iTermAutomation(.denied):
             return SetupWindowSharedPanelBlockCopy(
@@ -433,6 +441,23 @@ final class SetupWindowSharedPanel: NSView {
                     button(localized("app.setup.action.openCmuxConfig"), .openCmuxConfig),
                     button(localized("app.setup.action.refreshCmuxStatus"), .refreshCmuxStatus),
                 ]
+            )
+        case .rexNotRunning:
+            return SetupWindowSharedPanelBlockCopy(
+                title: localized("app.setup.general.status.rex.notRunning"),
+                paragraphs: [localized("app.setup.problem.rex.notRunning.cause")],
+                effects: [],
+                buttons: [
+                    button(localized("app.setup.action.openRex"), .openRex),
+                    button(localized("app.setup.action.refreshRexStatus"), .refreshRexStatus),
+                ]
+            )
+        case .rexRemoteControlOff:
+            return SetupWindowSharedPanelBlockCopy(
+                title: localized("app.setup.general.status.rex.remoteControlOff"),
+                paragraphs: [rexRemoteControlHelp()],
+                effects: [],
+                buttons: [button(localized("app.setup.action.refreshRexStatus"), .refreshRexStatus)]
             )
         case .cmuxCheckFailed(let channel, let detail):
             return SetupWindowSharedPanelBlockCopy(
@@ -521,20 +546,10 @@ final class SetupWindowSharedPanel: NSView {
         )
     }
 
-    private static func terminalName(_ terminal: Terminal) -> String {
-        switch terminal {
-        case .iterm: return "iTerm2"
-        case .wezterm: return "WezTerm"
-        case .warp: return "Warp"
-        case .cmux: return "cmux"
-        case .cmuxNightly: return "cmux NIGHTLY"
-        }
-    }
-
     private static func terminalName(_ channel: CmuxChannel) -> String {
         switch channel {
-        case .stable: return "cmux"
-        case .nightly: return "cmux NIGHTLY"
+        case .stable: return Terminal.cmux.displayName
+        case .nightly: return Terminal.cmuxNightly.displayName
         }
     }
 }

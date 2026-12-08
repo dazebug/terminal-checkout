@@ -41,6 +41,7 @@
 | Warp | 不需要自動化權限 | 需要輔助使用權限，且傳送輸入期間目標分頁必須保持可見 |
 | cmux | 通訊端控制模式設為 `automation`（`password` 與 `allowAll` 也可以） | shell 整合必須提供該 surface 的 tty；分頁在背景時也能繼續傳送 |
 | cmux NIGHTLY | 同 cmux；是獨立的選項，絕不會退回穩定版 | 同 cmux |
+| Rex | 在 Rex 設定的 **General** 中開啟 **Remote Control**。只有選擇**切換至終端機**時需要。 | 鍵入的輸入會傳到目標分頁的終端機區塊。分頁在背景時也能繼續傳送，不需額外權限。 |
 
 最後一欄只適用於鍵入的 claude 輸入。沒有 claude 輸入的按鈕，或唯一一則輸入隨開場訊息送出的按鈕，只需要完成必要設定，詳見 [claude 輸入](#claude-輸入)。
 
@@ -60,7 +61,7 @@ cd terminal-checkout
 
 1. **首次安裝**：按下綠色的[在 Chrome 中安裝]。應用程式會複製擴充功能資料夾路徑、開啟 `chrome://extensions`，並展開指南中的四個步驟。請在 Chrome 開啟**開發人員模式**，點選**載入未封裝項目**，再依序按 **⇧⌘G → ⌘V → Enter → 選取**。請讓開發人員模式保持開啟 — 從 Chrome 133 起，關閉它會停用未封裝的擴充功能。
 2. **一般**：從[支援的終端機](#支援的終端機)中選一個，再用[測試終端機]確認命令會在新分頁或 workspace 開啟。這項測試不會確認 Chrome 是否傳來要求，也不會確認 claude 輸入是否送達。
-3. **執行後顯示**：選擇按下按鈕後切換到新終端機，或讓目前畫面保持在前景。Warp 一律切換到新分頁，並停用這項選擇。
+3. **執行後顯示**：選擇按下按鈕後切換到新終端機，或讓目前畫面保持在前景。Warp 一律切換到新分頁，並停用這項選擇。 若要測試 Rex 的**切換至終端機**，請先開啟 Remote Control。若要使用**保留目前畫面**，請先開啟 Rex。
 4. **GitHub**：設定儲存庫基礎資料夾，讓命令在複製陌生儲存庫前先到該處尋找。只有設定無法使用時才會顯示提示。
 5. **Slack**：設定工作資料夾與選用的 claude 指示；若要用鍵盤開啟 Slack 討論串，請錄製快速鍵。
 
@@ -68,7 +69,7 @@ cd terminal-checkout
 <summary>設定視窗補充說明</summary>
 
 - **首次安裝指南**：應用程式會在啟動時檢查並修復 Native Host 註冊。載入擴充功能後，請開啟 GitHub PR 頁面並按一次 Terminal Checkout 按鈕。記錄到要求只代表擴充功能的執行環境抵達應用程式，不代表命令已成功執行。
-- 「一般」的**連線詳細資料**會顯示 Chrome 要求記錄、Native Host、應用程式通訊端、所選終端機，以及登入 shell 找到的工具。使用 cmux 時，可按[複製 cmux 設定並開啟檔案]或[再次檢查 cmux 狀態]。
+- 「一般」的**連線詳細資料**會顯示 Chrome 要求記錄、Native Host、應用程式通訊端、所選終端機，以及登入 shell 找到的工具。使用 cmux 時，可按[複製 cmux 設定並開啟檔案]或[再次檢查 cmux 狀態]。 Rex 會顯示下列其中一種狀態：**Rex 未安裝**、**無法連線至 Rex**、**前景分頁需要 Remote Control**、**可連線**。
 - **權限與問題**：需要處理 iTerm2 自動化、cmux 通訊端存取或 Warp 輔助使用權限時，問題區會顯示問題區塊。cmux 存取遭拒不會被視為「未執行」。cmux 通訊端控制建議使用 automation 模式；password 與 allowAll 也可使用。
 - **Warp claude 輸入**：只有需要鍵入 claude 輸入的按鈕才需要輔助使用權限。隨附且設定 claude 輸入的四個預設都走這條路徑。傳送期間必須讓 Warp 分頁保持在畫面上；沒有權限時，應用程式會在開啟分頁前拒絕該按鈕。
 - **儲存庫基礎資料夾**：留白時命令會使用 zoxide。若 zoxide 找不到儲存庫，則改用已設定的基準資料夾；若儲存庫尚未存在，會在那裡使用 `gh` 複製。gh 必須先安裝並完成驗證。
@@ -88,7 +89,7 @@ git pull --ff-only
 ./install.sh
 ```
 
-接著在 `chrome://extensions` 重新整理擴充功能（按 Terminal Checkout 卡片上的 ↻），並重新載入 GitHub 分頁。只要程式碼有變更，重新建置就會一併改變應用程式的 ad-hoc 簽署身分，所以 iTerm2 使用者需要在自動化權限提示中再次授權，在 Warp 上以鍵入方式傳送 claude 輸入的使用者則要重新授予輔助使用權限（[疑難排解](#疑難排解)）。
+接著在 `chrome://extensions` 重新整理擴充功能（按 Terminal Checkout 卡片上的 ↻），並重新載入 GitHub 分頁。只要程式碼有變更，重新建置就會一併改變應用程式的 ad-hoc 簽署身分，所以 iTerm2 使用者需要在自動化權限提示中再次授權，在 Warp 上以鍵入方式傳送 claude 輸入的使用者則要重新授予輔助使用權限（[疑難排解](#疑難排解)）。 Rex 不需要 macOS 權限，因此重新建置不會影響 Rex。
 
 <details>
 <summary>上次儲存後，預設又改進了？</summary>
@@ -183,6 +184,7 @@ git pull --ff-only
 - claude 對首次開啟的資料夾顯示信任提示時，傳送會先暫停。約 **15 秒**內接受，傳送就會繼續；超過這個時間，就會從那一則輸入起放棄。
 - 記錄中的 **sent** 只表示已送出，不代表已送達。claude 有沒有把送出的那一行變成訊息，TUI 以外的任何東西都無法確認，所以應用程式不會這樣宣稱。如果某次 Return 鍵始終沒有生效，那則輸入就會遺失，但記錄仍會把它算成已送出。
 - **在 cmux 與 cmux NIGHTLY 上，傳送對象是所建立的 surface，分頁在背景時也會繼續傳送**；這兩個通道都不使用 Warp 那種依賴焦點的畫面驗證，也不需要輔助使用權限。
+- **Rex 會將鍵入的輸入傳到新分頁的終端機區塊**。分頁在背景時也能繼續傳送，不需要輔助使用權限。
 
 </details>
 
@@ -210,6 +212,8 @@ git pull --ff-only
 
 ### 已知限制
 
+- Rex 若開了多個視窗，新分頁可能會開在最近連接的視窗工作階段中。Rex 不會回報哪個視窗位於最前方。
+- 若要使用**保留目前畫面**，請先開啟 Rex。Rex 關閉時，Terminal Checkout 會拒絕背景分頁要求。
 - 輸入只能是單行。
 - 應用程式會在每則輸入前清空輸入框，並在傳送結束時嘗試清理，因此可能會抹掉你在傳送期間輸入的草稿。清理也可能失敗，留下按 Enter 就會被送出的文字。
 - 需要以鍵入方式傳送輸入的按鈕，只要應用程式能判斷自己無法傳送，就會**在開啟任何東西之前被拒絕**（顯示 ❌，不開分頁），也就是：Warp 上沒有輔助使用權限或缺少隨附的注入協助程式時，以及選用 WezTerm 且未開啟任何 WezTerm 視窗時。沒有 claude 輸入、或唯一一則輸入隨開場訊息送出的按鈕不受影響；若點擊時附上一句話，應用程式也會將它納入判斷。
@@ -327,12 +331,12 @@ flowchart LR
     APP --> TERM["your terminal"]
 ```
 
-macOS 會把自動化權限歸屬於*負責的處理程序*，因此如果由 Chrome 啟動的 native host 自己操控終端機，這項權限就會落在 Chrome 身上。這裡的做法是：Chrome 啟動的 relay 只負責把位元組轉送到應用程式的 unix 通訊端，應用程式沒在執行時，就在背景啟動它。應用程式透過 LaunchServices 啟動，因此負責處理程序就是應用程式本身。它會驗證請求、產生指令、決定 claude 輸入的傳送方式並操控終端機，所以權限歸屬於 Terminal Checkout，絕不會落在瀏覽器身上。各部分為什麼這樣設計，都記錄在 [`docs/context/`](docs/context/index.md)。
+macOS 會把自動化權限歸屬於*負責的處理程序*，因此如果由 Chrome 啟動的 native host 自己操控終端機，這項權限就會落在 Chrome 身上。這裡的做法是：Chrome 啟動的 relay 只負責把位元組轉送到應用程式的 unix 通訊端，應用程式沒在執行時，就在背景啟動它。應用程式透過 LaunchServices 啟動，因此負責處理程序就是應用程式本身。它會驗證請求、產生指令、決定 claude 輸入的傳送方式並操控終端機，所以權限歸屬於 Terminal Checkout，絕不會落在瀏覽器身上。各部分為什麼這樣設計，都記錄在 [`docs/context/`](docs/context/index.md)。 Rex 使用自己的 Remote Control 設定來顯示前景分頁，不需要 macOS 自動化權限。
 
 ## 安全性
 
 - 指令範本是你自己寫的、受信任的設定；從 GitHub 頁面讀到的值都要通過[變數](#變數)的字元白名單，藉此防止指令注入。
-- 應用程式通訊端、cmux 的 automation 模式與 Warp 注入協助程式，都會信任同一個 macOS 使用者的所有處理程序。
+- 應用程式通訊端、cmux 的 automation 模式、本機 Rex 伺服器與 Warp 注入協助程式，都會信任同一個 macOS 使用者的所有處理程序。
 - 擴充功能只在 `https://github.com` 上執行。
 - 在 GitHub 頁面上執行的指令碼（無論是 XSS，還是能存取該網站的其他擴充功能）可以在你按下傳送前更改一句話的內容，而 claude 會把它當成你寫的。但它無法自行送出一句話：偽造的點擊與按鍵都會被忽略。
 
@@ -380,6 +384,20 @@ macOS 會把自動化權限歸屬於*負責的處理程序*，因此如果由 Ch
 <summary><b>cmux 或 cmux NIGHTLY 的指令有執行，但 claude 輸入沒有出現</b></summary>
 
 可能是該窗格的 shell 整合沒有開啟，所以 `debug.terminals` 裡沒有這個 surface 的 tty；指令會保留，但 claude 輸入會被放棄。請用 `log show --predicate 'subsystem == "com.dazebug.terminal-checkout"' --last 15m --info` 查看應用程式的記錄。
+
+</details>
+
+<details>
+<summary><b>Rex 的 Remote Control 未開啟</b></summary>
+
+連線詳細資料若顯示**前景分頁需要 Remote Control**，前景分頁要求會在建立分頁前失敗。 使用「切換至終端機」時，請在 Rex 設定 → General → Remote Control 中開啟遠端控制。「保留目前畫面」不需要這項設定。 接著按下[重新檢查 Rex 狀態]。
+
+</details>
+
+<details>
+<summary><b>Rex 未執行</b></summary>
+
+連線詳細資料若顯示**無法連線至 Rex**，請依序按下[開啟 Rex]與[重新檢查 Rex 狀態]，再要求開啟背景分頁。 開啟背景分頁時，Rex 必須正在執行。開啟前景分頁時，會在需要時啟動 Rex。
 
 </details>
 

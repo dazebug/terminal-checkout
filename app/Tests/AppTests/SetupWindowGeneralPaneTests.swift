@@ -224,8 +224,32 @@ final class SetupWindowGeneralPaneTests: XCTestCase {
         XCTAssertEqual(fixture.pane.terminalDetailValueForTesting, expected)
     }
 
+    func testRexConnectionDetailsShowTheSelectedStatusAndOnlyRefresh() throws {
+        let fixture = makePane(state: makeState(terminal: .rex))
+        let window = makeWindow(for: fixture.pane)
+        let states: [(StaticString, SetupWindowGeneralStatusTone)] = [
+            ("app.setup.general.status.rex.notInstalled", .error),
+            ("app.setup.general.status.rex.notRunning", .warning),
+            ("app.setup.general.status.rex.remoteControlOff", .warning),
+            ("app.setup.general.status.reachable", .success),
+        ]
+        for (key, tone) in states {
+            fixture.pane.update(makeState(
+                terminal: .rex, terminalStatus: .init(text: localized(key), tone: tone)
+            ))
+            _ = try XCTUnwrap(SetupWindowTestSupport.settle(window))
+            XCTAssertEqual(fixture.pane.terminalDetailTitleForTesting, localized("app.setup.general.connection.terminal", "Rex"))
+            XCTAssertEqual(fixture.pane.terminalDetailValueForTesting, localized(key))
+            XCTAssertEqual(fixture.pane.rexRefreshButtonForTesting.title, localized("app.setup.action.refreshRexStatus"))
+            XCTAssertEqual(fixture.pane.rexRefreshButtonForTesting.action, fixture.selectors[.refreshRexStatus])
+            XCTAssertFalse(fixture.pane.rexRefreshButtonForTesting.isHidden)
+        }
+        fixture.pane.update(makeState(terminal: .iterm))
+        XCTAssertTrue(fixture.pane.rexRefreshButtonForTesting.isHidden)
+    }
+
     func testNightlyCmuxConnectionDetailsKeepsItsChannelNameAndStatus() throws {
-        let expected = localized("app.setup.general.status.cmux.reachable")
+        let expected = localized("app.setup.general.status.reachable")
         let fixture = makePane(state: makeState(
             terminal: .cmuxNightly,
             terminalStatus: .init(text: expected, tone: .success)
@@ -268,6 +292,7 @@ final class SetupWindowGeneralPaneTests: XCTestCase {
             .reshowInstall: #selector(GeneralPaneActionTarget.reshowInstall),
             .openCmuxConfig: #selector(GeneralPaneActionTarget.openCmuxConfig),
             .refreshCmuxStatus: #selector(GeneralPaneActionTarget.refreshCmuxStatus),
+            .refreshRexStatus: #selector(GeneralPaneActionTarget.refreshRexStatus),
         ]
         let pane = SetupWindowGeneralPane(state: state, target: target, selectors: selectors)
         return (pane, target, selectors)
@@ -359,4 +384,5 @@ private final class GeneralPaneActionTarget: NSObject {
     @objc func reshowInstall() {}
     @objc func openCmuxConfig() {}
     @objc func refreshCmuxStatus() {}
+    @objc func refreshRexStatus() {}
 }

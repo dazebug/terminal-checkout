@@ -298,7 +298,8 @@ struct SetupWindowControllerEffects {
     let writeClipboard: (String) -> Bool
     let fileExists: (URL) -> Bool
     let openURL: (URL) -> Bool
-    let runTerminal: (String, Terminal) throws -> Void
+    let openApplication: (String) -> Bool
+    let runTerminal: (String, Terminal, TabActivation) throws -> Void
     let relaunch: () throws -> Void
     let terminate: () -> Void
     let installExtensionCopyIfNeeded: () throws -> Void
@@ -312,8 +313,13 @@ struct SetupWindowControllerEffects {
         },
         fileExists: { FileManager.default.fileExists(atPath: $0.path) },
         openURL: { NSWorkspace.shared.open($0) },
-        runTerminal: { command, terminal in
-            _ = try runInTerminal(command: command, terminal: terminal)
+        openApplication: { bundleID in
+            let workspace = NSWorkspace.shared
+            guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+            return workspace.open(url)
+        },
+        runTerminal: { command, terminal, activation in
+            _ = try runInTerminal(command: command, terminal: terminal, activation: activation)
         },
         relaunch: {
             let task = Process()
@@ -607,16 +613,15 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
         let manifest = manifestStatusProvider?() ?? Installer.setupWindowManifestStatus()
         let folder = extensionFolderStatusProvider?() ?? Installer.setupWindowExtensionFolderStatus()
         let terminal = Settings.terminal
-        let installations = [
-            SetupWindowTerminalInstallation(terminal: .iterm, isInstalled: PermissionChecker.isITermInstalled),
-            SetupWindowTerminalInstallation(terminal: .wezterm, isInstalled: PermissionChecker.isWezTermInstalled),
-            SetupWindowTerminalInstallation(terminal: .warp, isInstalled: PermissionChecker.isWarpInstalled),
-            SetupWindowTerminalInstallation(terminal: .cmux, isInstalled: PermissionChecker.isCmuxInstalled(channel: .stable)),
-            SetupWindowTerminalInstallation(terminal: .cmuxNightly, isInstalled: PermissionChecker.isCmuxInstalled(channel: .nightly)),
-        ]
+        let installations = Terminal.allCases.map { terminal in
+            SetupWindowTerminalInstallation(
+                terminal: terminal, isInstalled: PermissionChecker.terminalInstallationStatusProvider(terminal)
+            )
+        }
         let iTermStatus = terminal == .iterm ? PermissionChecker.iTermAutomationStatus() : nil
         let stableSocket = terminal == .cmux ? PermissionChecker.cmuxSocketStatus(channel: .stable) : nil
         let nightlySocket = terminal == .cmuxNightly ? PermissionChecker.cmuxSocketStatus(channel: .nightly) : nil
+        let rexConnection = terminal == .rex ? PermissionChecker.rexConnectionStatus() : nil
         let rawBaseDirectory = Settings.baseDirectory
         let baseDirectory: SetupWindowBaseDirectoryStatus
         do {
@@ -651,6 +656,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             iTermAutomation: iTermStatus,
             cmuxStableSocket: stableSocket,
             cmuxNightlySocket: nightlySocket,
+            rexConnection: rexConnection,
             warpAccessibilityGranted: PermissionChecker.isAccessibilityGranted,
             tools: tools,
             baseDirectory: baseDirectory,
@@ -736,7 +742,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
     private func terminalIndicator(_ snapshot: SetupWindowSnapshot) -> SetupWindowGeneralIndicator {
         let terminal = snapshot.selectedTerminal
-        guard snapshot.isInstalled(terminal) != false else {
+        guard terminal == .rex || snapshot.isInstalled(terminal) != false else {
             if terminal.cmuxChannel != nil {
                 return .init(text: localized("app.setup.general.status.cmux.notInstalled"), tone: .error)
             }
@@ -765,6 +771,18 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             return snapshot.warpAccessibilityGranted
                 ? .init(text: localized("app.setup.general.status.warp.accessibilityAllowed"), tone: .success)
                 : .init(text: localized("app.setup.general.status.warp.accessibilityMissing"), tone: .warning)
+        case .rex:
+            let status = snapshot.isInstalled(.rex) == false ? .notInstalled : snapshot.rexConnection ?? .notRunning
+            switch status {
+            case .notInstalled:
+                return .init(text: localized("app.setup.general.status.rex.notInstalled"), tone: .error)
+            case .notRunning:
+                return .init(text: localized("app.setup.general.status.rex.notRunning"), tone: .warning)
+            case .remoteControlOff:
+                return .init(text: localized("app.setup.general.status.rex.remoteControlOff"), tone: .warning)
+            case .reachable:
+                return .init(text: localized("app.setup.general.status.reachable"), tone: .success)
+            }
         case .cmux, .cmuxNightly:
             guard let channel = terminal.cmuxChannel,
                   let status = snapshot.cmuxSocketStatus(for: channel) else {
@@ -772,7 +790,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             }
             switch status {
             case .reachable:
-                return .init(text: localized("app.setup.general.status.cmux.reachable"), tone: .success)
+                return .init(text: localized("app.setup.general.status.reachable"), tone: .success)
             case .notInstalled:
                 return .init(text: localized("app.setup.general.status.cmux.notInstalled"), tone: .error)
             case .denied:
@@ -919,6 +937,8 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             .openAccessibilitySettings: #selector(openAccessibilitySettings),
             .openCmuxConfig: #selector(openCmuxConfig),
             .refreshCmuxStatus: #selector(refreshCmuxStatus),
+            .refreshRexStatus: #selector(refreshRexStatus),
+            .openRex: #selector(openRex),
             .restartApp: #selector(restartApp),
             .openTerminalSettings: #selector(openTerminalSettings),
             .openSlackSettings: #selector(openSlackSettings),
@@ -942,6 +962,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
             .reshowInstall: #selector(reshowInstall),
             .openCmuxConfig: #selector(openCmuxConfig),
             .refreshCmuxStatus: #selector(refreshCmuxStatus),
+            .refreshRexStatus: #selector(refreshRexStatus),
         ]
     }
 
@@ -1383,6 +1404,12 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
         refresh()
     }
 
+    @objc private func refreshRexStatus() { refresh() }
+
+    @objc private func openRex() {
+        if !effects.openApplication(rexBundleID) { NSSound.beep() }
+    }
+
     @objc private func openCmuxConfig() {
         guard effects.writeClipboard(CmuxConfigHelp.cmuxConfigClipboardFragment()) else {
             cmuxFeedback = .clipboardWriteFailed
@@ -1408,6 +1435,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
     @objc private func testTerminal() {
         let terminal = Settings.terminal
+        let activation = Settings.tabActivation
         let command = testCommand.command
         terminalTestAttempt += 1
         let attempt = terminalTestAttempt
@@ -1416,7 +1444,7 @@ final class SetupWindowController: NSWindowController, NSWindowDelegate, NSToolb
         let runTerminal = effects.runTerminal
         DispatchQueue.global().async { [weak self] in
             var failure: Error?
-            do { try runTerminal(command, terminal) } catch { failure = error }
+            do { try runTerminal(command, terminal, activation) } catch { failure = error }
             DispatchQueue.main.async {
                 guard let self, self.terminalTestAttempt == attempt else { return }
                 if let failure { self.terminalTestResult = .failed(terminal, failure) }

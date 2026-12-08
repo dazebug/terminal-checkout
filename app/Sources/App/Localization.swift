@@ -259,7 +259,7 @@ func slackLoginItemFailureMessage(_ error: Error) -> String {
 
 /// Core keeps its stable English descriptions for diagnostics and for callers that do not have an
 /// app bundle. The socket response and config action are user-facing, so the App boundary localizes
-/// cmux failures while leaving every existing terminal message byte-for-byte unchanged.
+/// terminal failures that have catalogue entries.
 func localizedErrorMessage(_ error: Error) -> String {
     guard let terminalError = error as? TerminalError else { return errorMessage(error) }
     switch terminalError {
@@ -271,9 +271,25 @@ func localizedErrorMessage(_ error: Error) -> String {
         return localized("app.error.cmux.rpcFailed", message)
     case .cmuxNotReachable(let message):
         return localized("app.error.cmux.rpcFailed", message)
+    case .rexNotFound:
+        return localized("app.error.rex.notFound")
+    case .rexRemoteControlOff:
+        return rexRemoteControlHelp()
+    case .rexNotReachable(let message):
+        return localized("app.error.rex.notReachable", message)
+    case .rexRPCFailed(let message):
+        return localized("app.error.rex.rpcFailed", message)
     default:
         return errorMessage(error)
     }
+}
+
+func rexRemoteControlHelp() -> String {
+    localized(
+        "app.setup.problem.rex.remoteControlOff.cause",
+        localized("app.setup.general.afterAction.terminal"),
+        localized("app.setup.general.afterAction.current")
+    )
 }
 
 /// Text that is **shell syntax**, not a message.

@@ -20,6 +20,9 @@
 "app.error.cmux.notInstalled" = "cmux がインストールされていません。cmux をインストールするか、インストール先を確認してください。";
 "app.error.cmux.rpcFailed" = "cmux RPC が失敗しました: %@";
 "app.error.cmux.socketDenied" = "cmux がソケット接続を拒否しました — socket control mode が automation ではありません。cmux の設定 → Automation で有効にするか、~/.config/cmux/cmux.json の automation.socketControlMode を \"automation\" に変更してください。";
+"app.error.rex.notFound" = "Rex をインストールし、CLI が利用できることを確認してください。";
+"app.error.rex.notReachable" = "Rex の接続に失敗しました: %@";
+"app.error.rex.rpcFailed" = "Rex RPC に失敗しました: %@";
 "app.language.followSystem" = "システムの言語に従う";
 "app.language.note" = "このアプリが描く文字列はすぐに変わります。システムのダイアログ(ファイル選択、警告)は次回の起動からこの言語になります。";
 "app.language.restartDeferred" = "claude 入力を配信中のため、いまは再起動しません。配信が終わってからもう一度押してください。";
@@ -74,6 +77,8 @@
 "app.setup.action.openSlackSettings" = "Slack の設定を開く";
 "app.setup.action.openTerminalSettings" = "別のターミナルを選ぶ";
 "app.setup.action.refreshCmuxStatus" = "cmux の状態をもう一度確認";
+"app.setup.action.openRex" = "Rex を開く";
+"app.setup.action.refreshRexStatus" = "Rex の状態を再確認";
 "app.setup.action.registerManifest" = "Native Host を登録／更新";
 "app.setup.action.showAppInstallHelp" = "アプリの再インストール手順を表示";
 "app.setup.action.showClaudeInstallHelp" = "claude のインストール方法を表示";
@@ -177,11 +182,16 @@
 "app.setup.general.request.waiting" = "拡張機能のリクエストはまだありません";
 "app.setup.general.terminal.title" = "ターミナル";
 "app.setup.general.status.terminalNotInstalled" = "ターミナル未インストール";
-"app.setup.general.status.cmux.reachable" = "接続可能";
+"app.setup.general.status.reachable" = "接続可能";
 "app.setup.general.status.cmux.accessDenied" = "アクセス拒否";
 "app.setup.general.status.cmux.notRunning" = "未起動";
 "app.setup.general.status.cmux.notInstalled" = "cmux 未インストール";
 "app.setup.general.status.cmux.checkFailed" = "cmux の確認失敗";
+"app.setup.general.status.rex.notInstalled" = "Rex 未インストール";
+"app.setup.general.status.rex.notRunning" = "Rex に接続できません";
+"app.setup.general.status.rex.remoteControlOff" = "前面に表示するタブには Remote Control が必要";
+"app.setup.problem.rex.notRunning.cause" = "バックグラウンドでタブを開くには Rex の起動が必要です。前面に表示するタブの場合は、必要に応じて Rex を起動します。";
+"app.setup.problem.rex.remoteControlOff.cause" = "「%1$@」を使うには、Rex の設定 → General → Remote Control をオンにしてください。「%2$@」ではこの設定は不要です。";
 "app.setup.general.status.iterm.automationAllowed" = "オートメーション許可済み";
 "app.setup.general.status.iterm.permissionDenied" = "権限が拒否されました";
 "app.setup.general.status.iterm.permissionNeeded" = "許可待ち";

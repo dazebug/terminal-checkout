@@ -567,11 +567,11 @@ final class CmuxTests: XCTestCase {
 
     func testCommandSendGateSendsImmediatelyWhenRawModeIsObserved() {
         XCTAssertEqual(
-            cmuxCommandSendGate(rawModeObserved: true, deadlineExpired: false, payloadByteCount: 5000),
+            shellCommandSendGate(rawModeObserved: true, deadlineExpired: false, payloadByteCount: 5000),
             .send
         )
         XCTAssertEqual(
-            cmuxCommandSendGate(rawModeObserved: true, deadlineExpired: true, payloadByteCount: 5000),
+            shellCommandSendGate(rawModeObserved: true, deadlineExpired: true, payloadByteCount: 5000),
             .send
         )
     }
@@ -580,14 +580,14 @@ final class CmuxTests: XCTestCase {
         // These gate return values cover that cmuxAwaitShellReading does not enter its polling
         // loop for a payload within the canonical limit; the loop continues only for .waitLonger.
         XCTAssertEqual(
-            cmuxCommandSendGate(
+            shellCommandSendGate(
                 rawModeObserved: false, deadlineExpired: false,
                 payloadByteCount: darwinCanonicalLineLimit
             ),
             .sendDespiteCanonical
         )
         XCTAssertEqual(
-            cmuxCommandSendGate(
+            shellCommandSendGate(
                 rawModeObserved: nil, deadlineExpired: false,
                 payloadByteCount: darwinCanonicalLineLimit
             ),
@@ -599,14 +599,14 @@ final class CmuxTests: XCTestCase {
         // "Cannot tell" is not "raw" — the same rule as the claude session gate remains in
         // force for oversized payloads, which are the only payloads that may wait.
         XCTAssertEqual(
-            cmuxCommandSendGate(
+            shellCommandSendGate(
                 rawModeObserved: false, deadlineExpired: false,
                 payloadByteCount: darwinCanonicalLineLimit + 1
             ),
             .waitLonger
         )
         XCTAssertEqual(
-            cmuxCommandSendGate(
+            shellCommandSendGate(
                 rawModeObserved: nil, deadlineExpired: false,
                 payloadByteCount: darwinCanonicalLineLimit + 1
             ),
@@ -616,14 +616,14 @@ final class CmuxTests: XCTestCase {
 
     func testCommandSendGateFallsBackBySizeAtTheDeadline() {
         XCTAssertEqual(
-            cmuxCommandSendGate(
+            shellCommandSendGate(
                 rawModeObserved: nil, deadlineExpired: true,
                 payloadByteCount: darwinCanonicalLineLimit
             ),
             .sendDespiteCanonical
         )
         XCTAssertEqual(
-            cmuxCommandSendGate(
+            shellCommandSendGate(
                 rawModeObserved: false, deadlineExpired: true,
                 payloadByteCount: darwinCanonicalLineLimit + 1
             ),
